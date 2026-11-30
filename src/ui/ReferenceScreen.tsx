@@ -4,13 +4,13 @@
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from './Text';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDictionary } from '../dict';
 import { browse, countWords, queryKind, search, subjectCounts, type DictFilter, type DictWord } from '../dict/lookup';
-import { topicName, TOP_TOPICS } from '../dict/topics';
-import { Body, Btn, Field, Icon, IconBtn, SegmentedControl, Title } from './components';
+import { subjectName, topicName, TOP_TOPICS } from '../dict/topics';
+import { Body, Btn, Chip, LoadingState, SearchField, Section, SegmentedControl, Title } from './components';
+import { FilterSheet } from './sheets';
 import { FilterPanel, FullDictCard, TYPE_LABEL, LEVEL_LABEL, WordRow } from './dictUi';
 import { Conjugator, GrammarList } from './grammarUi';
 import { useT } from './i18n';
@@ -34,6 +34,8 @@ export function ReferenceScreen({ embedded }: { embedded: boolean }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<DictFilter>({});
   const [showFilters, setShowFilters] = useState(false);
+  // Filter choices are a draft until Apply.
+  const [draft, setDraft] = useState<DictFilter>({});
   const [items, setItems] = useState<DictWord[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -92,83 +94,78 @@ export function ReferenceScreen({ embedded }: { embedded: boolean }) {
     }
   };
 
-  const summary = [filter.type ? tr(TYPE_LABEL[filter.type]) : '', filter.level ? tr(LEVEL_LABEL[filter.level]) : '', filter.topic ? topicName(filter.topic) : ''].filter(Boolean).join(' · ');
+  // Active filters as removable chips under the search field.
+  const activeChips: { key: keyof DictFilter; label: string }[] = [
+    filter.type ? { key: 'type' as const, label: tr(TYPE_LABEL[filter.type]) } : null,
+    filter.level ? { key: 'level' as const, label: tr(LEVEL_LABEL[filter.level]) } : null,
+    filter.topic ? { key: 'topic' as const, label: topicName(filter.topic) } : null,
+    filter.subject ? { key: 'subject' as const, label: subjectName(filter.subject) } : null,
+  ].filter((x) => x !== null);
+  const openFilters = () => {
+    setDraft(filter);
+    setShowFilters(true);
+  };
+  // From Explore a section is opened directly; the section switch is only for the old /translate route.
+  const fixed = embedded && SECTIONS.includes(params.section as ReferenceSection);
 
   const header = (
     <View style={styles.header}>
       {embedded ? null : <Title>{tr('tabTranslate')}</Title>}
-      <SegmentedControl
-        value={section}
-        onChange={setSection}
-        options={[
-          { value: 'words', label: tr('sectionWords') },
-          { value: 'grammar', label: tr('sectionGrammar') },
-          { value: 'conjugate', label: tr('sectionConjugate') },
-        ]}
-      />
+      {fixed ? null : (
+        <SegmentedControl
+          value={section}
+          onChange={setSection}
+          options={[
+            { value: 'words', label: tr('sectionWords') },
+            { value: 'grammar', label: tr('sectionGrammar') },
+            { value: 'conjugate', label: tr('sectionConjugate') },
+          ]}
+        />
+      )}
       {section === 'grammar' ? <GrammarList /> : null}
       {section === 'conjugate' ? <Conjugator /> : null}
       {section === 'words' ? (
-      <>
-      <Field
-        value={query}
-        onChangeText={setQuery}
-        placeholder={tr('translatePlaceholder')}
-        autoCorrect={false}
-        autoCapitalize="none"
-        returnKeyType="search"
-        autoFocus={params.focus === '1'}
-        maxLength={100}
-        style={styles.input}
-        accessibilityLabel={tr('translatePlaceholder')}
-        right={
-          query ? (
-            <IconBtn name="x-circle" label={tr('clear')} color={t.textDim} onPress={() => setQuery('')} />
-          ) : (
-            <IconBtn name="clipboard" label={tr('paste')} color={t.textDim} onPress={async () => setQuery((await Clipboard.getStringAsync()).trim().slice(0, 100))} />
-          )
-        }
-      />
-      <View style={[styles.filterBar, { backgroundColor: active ? t.primarySoft : t.surface, borderColor: active ? t.primary : t.border }]}>
-        <Pressable
-          onPress={() => setShowFilters((v) => !v)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showFilters }}
-          accessibilityLabel={active ? summary || tr('filtersN', { n: active }) : tr('filters')}
-          style={styles.filterBtn}>
-          <Icon name="filter" color={active ? t.primary : t.text} />
-          <Text style={[styles.filterText, { color: active ? t.primary : t.text }]} numberOfLines={1}>
-            {active ? summary || tr('filtersN', { n: active }) : tr('filters')}
-          </Text>
-          {!active ? <Icon name={showFilters ? 'chevron-up' : 'chevron-down'} color={t.textDim} /> : null}
-        </Pressable>
-        {active ? <IconBtn name="x" label={tr('resetFilters')} color={t.primary} size={20} onPress={() => setFilter({})} /> : null}
-      </View>
-      {showFilters ? <FilterPanel filter={filter} onChange={setFilter} subjects={subjects} /> : null}
-      {error ? <Body style={{ color: t.danger }}>{tr('dictUnavailable')}</Body> : null}
-      {mode === 'browse' && total !== null ? <Body dim>{tr('wordsFound', { n: total })}</Body> : null}
-      {mode !== 'start' && !loading && items.length === 0 ? (
         <>
-          <Body dim>{active ? tr('nothingWithFilters') : tr('lookupNothing')}</Body>
-          {active ? <Btn kind="soft" small icon="x" title={tr('resetFilters')} onPress={() => setFilter({})} /> : null}
+          <SearchField
+            value={query}
+            onChangeText={(v) => setQuery(v.slice(0, 100))}
+            placeholder={tr('translatePlaceholder')}
+            autoFocus={params.focus === '1'}
+            onPaste={async () => setQuery((await Clipboard.getStringAsync()).trim().slice(0, 100))}
+            onFilter={openFilters}
+            filtersActive={active > 0}
+            filterLabel={active ? tr('filtersN', { n: active }) : tr('filtersTitle')}
+          />
+          {activeChips.length ? (
+            <View style={styles.chips}>
+              {activeChips.map((c) => (
+                <Chip key={c.key} icon="x" active label={c.label} onPress={() => setFilter((f) => ({ ...f, [c.key]: undefined }))} />
+              ))}
+            </View>
+          ) : null}
+          {error ? <Body style={{ color: t.danger }}>{tr('dictUnavailable')}</Body> : null}
+          {mode !== 'start' && loading && items.length === 0 ? <LoadingState /> : null}
+          {mode === 'browse' && total !== null ? <Body dim>{tr('wordsFound', { n: total })}</Body> : null}
+          {mode !== 'start' && !loading && items.length === 0 ? (
+            <>
+              <Body dim>{active ? tr('nothingWithFilters') : tr('lookupNothing')}</Body>
+              {active ? <Btn kind="soft" small icon="x" title={tr('resetFilters')} onPress={() => setFilter({})} /> : null}
+            </>
+          ) : null}
+          {mode === 'start' ? (
+            <>
+              <Body dim>{tr('translateHint')}</Body>
+              <Section>{tr('browseTopics')}</Section>
+              <View style={styles.chips}>
+                {TOP_TOPICS.map((x) => (
+                  <Chip key={x} label={topicName(x)} onPress={() => setFilter({ topic: x })} />
+                ))}
+              </View>
+              <Btn kind="ghost" small icon="sliders" title={tr('browseByType')} onPress={openFilters} />
+              <FullDictCard />
+            </>
+          ) : null}
         </>
-      ) : null}
-      {mode === 'start' ? (
-        <>
-          <Body dim>{tr('translateHint')}</Body>
-          <Text style={[styles.section, { color: t.textDim }]}>{tr('browseTopics')}</Text>
-          <View style={styles.grid}>
-            {TOP_TOPICS.map((x) => (
-              <Pressable key={x} onPress={() => setFilter({ topic: x })} accessibilityRole="button" style={[styles.topic, { backgroundColor: t.surface, borderColor: t.border }]}>
-                <Text style={{ color: t.text, fontWeight: '600' }}>{topicName(x)}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Btn kind="ghost" small icon="filter" title={tr('browseByType')} onPress={() => setShowFilters(true)} />
-          <FullDictCard />
-        </>
-      ) : null}
-      </>
       ) : null}
     </View>
   );
@@ -178,26 +175,45 @@ export function ReferenceScreen({ embedded }: { embedded: boolean }) {
       <FlatList
         data={section === 'words' ? items : []}
         keyExtractor={(w) => String(w.id)}
-        renderItem={({ item }) => <WordRow word={item} onPress={() => router.push(`/word/${item.id}`)} />}
+        renderItem={({ item, index }) => (
+          // Results are rows on one surface: rounded at the ends, hairlines between.
+          <View
+            style={[
+              styles.item,
+              { backgroundColor: t.surface, borderColor: t.divider },
+              index === 0 && styles.first,
+              index === items.length - 1 && styles.last,
+              index > 0 && { borderTopColor: t.divider, borderTopWidth: StyleSheet.hairlineWidth },
+            ]}>
+            <WordRow word={item} onPress={() => router.push(`/word/${item.id}`)} />
+          </View>
+        )}
         ListHeaderComponent={header}
         keyboardShouldPersistTaps="handled"
         onEndReached={more}
         onEndReachedThreshold={0.5}
         contentContainerStyle={[styles.list, { paddingTop: (embedded ? 0 : insets.top) + space.lg, paddingBottom: insets.bottom + space.xl }]}
       />
+      <FilterSheet
+        visible={showFilters}
+        onClose={() => setShowFilters(false)}
+        title={tr('filtersTitle')}
+        applyLabel={tr('apply')}
+        resetLabel={tr('reset')}
+        onReset={() => setDraft({})}
+        onApply={() => setFilter(draft)}>
+        <FilterPanel filter={draft} onChange={setDraft} subjects={subjects} />
+      </FilterSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  list: { paddingHorizontal: space.lg, gap: space.sm },
-  header: { gap: space.sm, marginBottom: space.xs },
-  input: { fontSize: 20 },
-  filterBar: { flexDirection: 'row', alignItems: 'center', paddingRight: space.xs, borderRadius: radius.md, borderWidth: 1 },
-  filterBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, minHeight: 44 },
-  filterText: { flex: 1, fontSize: 15, fontWeight: '600' },
-  section: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', marginTop: space.sm },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  topic: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, borderWidth: 1 },
+  list: { paddingHorizontal: space.lg },
+  header: { gap: space.md, marginBottom: space.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  item: { borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  first: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderTopWidth: StyleSheet.hairlineWidth },
+  last: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg, borderBottomWidth: StyleSheet.hairlineWidth },
 });

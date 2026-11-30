@@ -10,10 +10,11 @@ import { kindOf } from '../grammar/lookupKind';
 import { GROUPS, TOPICS, type GrammarTopic } from '../grammar/topics';
 import { dueGrammarTopics, getGrammarCards, type GrammarCard } from '../db/grammar';
 import { speakKorean } from '../services/speech';
-import { Body, Btn, Card, Chip, Field, Icon, IconBtn, Row } from './components';
+import { Body, Icon, IconBtn, SearchField, Section, SegmentedControl } from './components';
+import { ListGroup, ListRow } from './rows';
 import { useInterval, useT } from './i18n';
 import { useLoad } from './useLoad';
-import { radius, space, useTheme } from './theme';
+import { koreanFont, size, space, type as typeScale, useTheme } from './theme';
 
 const DRILLABLE = TOPICS.filter((x) => x.drill).map((x) => x.id);
 
@@ -33,7 +34,7 @@ export function GrammarStatus({ card }: { card: GrammarCard | undefined }) {
   return <Body dim>{tr('grammarStatusNext', { t: interval(card.due - now) })}</Body>;
 }
 
-/** "Grammar to review: N" with a button; nothing when nothing is due. */
+/** "Grammar to review: N" as one row; nothing when nothing is due. */
 export function GrammarDueCard() {
   const t = useTheme();
   const tr = useT();
@@ -41,46 +42,51 @@ export function GrammarDueCard() {
   const g = useGrammarReview();
   if (!g || g.due.length === 0) return null;
   return (
-    <Card>
-      <Text style={[styles.dueLabel, { color: t.textDim }]}>{tr('grammarDueTitle')}</Text>
-      <Text style={[styles.dueCount, { color: t.text }]}>{tr('grammarDueCount', { n: g.due.length })}</Text>
-      <Btn small icon="book" title={tr('grammarStartReview')} onPress={() => router.push('/grammar-drill?review=1')} />
-    </Card>
+    <ListGroup>
+      <ListRow icon="clock" iconColor={t.warn} title={tr('grammarStartReview')} subtitle={tr('grammarDueCount', { n: g.due.length })} onPress={() => router.push('/grammar-drill?review=1')} />
+    </ListGroup>
   );
 }
 
+type LevelFilter = 'all' | '1' | '2';
+
+/** The grammar guide: search, level, then topics by group, one surface per group. */
 export function GrammarList() {
-  const t = useTheme();
   const tr = useT();
   const router = useRouter();
   const review = useGrammarReview();
   const [query, setQuery] = useState('');
-  const [level, setLevel] = useState<1 | 2 | null>(null);
+  const [level, setLevel] = useState<LevelFilter>('all');
   const q = query.trim().toLowerCase();
   const shown = useMemo(
-    () =>
-      TOPICS.filter((x) => (level === null || x.level === level) && (q === '' || `${x.title} ${x.pattern} ${x.summary}`.toLowerCase().includes(q))),
+    () => TOPICS.filter((x) => (level === 'all' || String(x.level) === level) && (q === '' || `${x.title} ${x.pattern} ${x.summary}`.toLowerCase().includes(q))),
     [q, level],
   );
   return (
     <View style={styles.gap}>
       <GrammarDueCard />
-      <Field value={query} onChangeText={setQuery} placeholder={tr('grammarSearch')} autoCorrect={false} autoCapitalize="none" accessibilityLabel={tr('grammarSearch')} />
-      <Row style={styles.wrap}>
-        <Chip label={tr('all')} active={level === null} onPress={() => setLevel(null)} />
-        <Chip label={tr('levelBeginner')} active={level === 1} onPress={() => setLevel(1)} />
-        <Chip label={tr('levelIntermediate')} active={level === 2} onPress={() => setLevel(2)} />
-      </Row>
+      <SearchField value={query} onChangeText={setQuery} placeholder={tr('grammarSearch')} />
+      <SegmentedControl
+        value={level}
+        onChange={setLevel}
+        options={[
+          { value: 'all', label: tr('all') },
+          { value: '1', label: cap(tr('levelBeginner')) },
+          { value: '2', label: cap(tr('levelIntermediate')) },
+        ]}
+      />
       {shown.length === 0 ? <Body dim>{tr('nothingFound')}</Body> : null}
       {GROUPS.map((g) => {
         const items = shown.filter((x) => x.group === g.id);
         if (items.length === 0) return null;
         return (
-          <View key={g.id} style={styles.gap}>
-            <Text style={[styles.section, { color: t.textDim }]}>{g.title}</Text>
-            {items.map((x) => (
-              <TopicRow key={x.id} topic={x} due={!!review?.due.includes(x.id)} onPress={() => router.push(`/grammar/${x.id}`)} />
-            ))}
+          <View key={g.id}>
+            <Section>{g.title}</Section>
+            <ListGroup>
+              {items.map((x) => (
+                <TopicRow key={x.id} topic={x} due={!!review?.due.includes(x.id)} onPress={() => router.push(`/grammar/${x.id}`)} />
+              ))}
+            </ListGroup>
           </View>
         );
       })}
@@ -88,30 +94,33 @@ export function GrammarList() {
   );
 }
 
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 function TopicRow({ topic, due, onPress }: { topic: GrammarTopic; due: boolean; onPress: () => void }) {
   const t = useTheme();
   const tr = useT();
+  const marks = [topic.level === 2 ? tr('levelIntermediate') : '', due ? tr('grammarStatusDue') : ''].filter(Boolean).join(' · ');
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={topic.title}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? t.surfaceAlt : t.surface, borderColor: t.border }]}>
+      accessibilityLabel={[topic.pattern, topic.title, marks].filter(Boolean).join('. ')}
+      android_ripple={{ color: t.ripple }}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: t.surfaceAlt }]}>
       <View style={styles.flex}>
         <Text style={[styles.pattern, { color: t.primary }]}>{topic.pattern}</Text>
-        <Text style={[styles.title, { color: t.text }]}>{topic.title}</Text>
-        <Text style={[styles.summary, { color: t.textDim }]} numberOfLines={2}>
+        <Text style={typeScale.bodyStrong}>{topic.title}</Text>
+        <Text style={[typeScale.secondary, { color: t.textDim }]} numberOfLines={2}>
           {topic.summary}
         </Text>
+        {marks ? <Text style={[typeScale.caption, { color: due ? t.warn : t.textDim }]}>{marks}</Text> : null}
       </View>
-      {topic.drill ? <Icon name={due ? 'clock' : 'edit-3'} color={due ? t.warn : t.primary} /> : null}
-      {topic.level === 2 ? <Text style={[styles.badge, { color: t.textDim, borderColor: t.border }]}>{tr('levelIntermediate')}</Text> : null}
-      <Icon name="chevron-right" color={t.textDim} />
+      <Icon name="chevron-right" size={20} color={t.textDim} />
     </Pressable>
   );
 }
 
-/** All forms of one word, each with a listen button and a link to the topic that explains it. */
+/** Forms of one word on one surface: what the form is, the form in Hangul, listen. A row opens the topic that explains it. */
 export function ConjugationTable({ c, only }: { c: Conjugation; only?: FormId[] }) {
   const t = useTheme();
   const tr = useT();
@@ -120,23 +129,33 @@ export function ConjugationTable({ c, only }: { c: Conjugation; only?: FormId[] 
   return (
     <View style={styles.gap}>
       <Body dim>{IRREGULAR_LABEL[c.irregular]}</Body>
-      {forms.map((f) => (
-        <Row key={f.id} style={[styles.formRow, { borderBottomColor: t.border }]}>
-          <Pressable style={styles.flex} disabled={!FORM_TOPIC[f.id]} onPress={() => router.push(`/grammar/${FORM_TOPIC[f.id]}`)} accessibilityRole={FORM_TOPIC[f.id] ? 'link' : undefined}>
-            <Text style={[styles.formLabel, { color: t.textDim }]}>{FORM_LABEL[f.id]}</Text>
-            <Text style={[styles.formText, { color: t.text }]}>{f.text}</Text>
-            {f.note ? <Text style={[styles.formLabel, { color: t.info }]}>{tr('honorificNote', { form: f.note })}</Text> : null}
-          </Pressable>
-          <IconBtn name="volume-1" label={tr('listen')} color={t.primary} size={22} onPress={() => speakKorean(f.text)} />
-        </Row>
-      ))}
+      <ListGroup>
+        {forms.map((f) => {
+          const topic = FORM_TOPIC[f.id];
+          return (
+            <View key={f.id} style={styles.formRow}>
+              <Pressable
+                style={styles.formMain}
+                disabled={!topic}
+                onPress={() => router.push(`/grammar/${topic}`)}
+                accessibilityRole={topic ? 'link' : undefined}
+                accessibilityLabel={`${FORM_LABEL[f.id]}: ${f.text}`}
+                android_ripple={{ color: t.ripple }}>
+                <Text style={[typeScale.caption, { color: t.textDim }]}>{FORM_LABEL[f.id]}</Text>
+                <Text style={[typeScale.korean, { color: t.text }]}>{f.text}</Text>
+                {f.note ? <Text style={[typeScale.caption, { color: t.info }]}>{tr('honorificNote', { form: f.note })}</Text> : null}
+              </Pressable>
+              <IconBtn name="volume-1" label={`${tr('listen')}: ${f.text}`} color={t.primary} onPress={() => speakKorean(f.text)} />
+            </View>
+          );
+        })}
+      </ListGroup>
     </View>
   );
 }
 
 /** Type a verb or adjective, see every form. Verb or adjective is taken from the dictionary when it knows the word. */
 export function Conjugator({ initial = '', initialKind }: { initial?: string; initialKind?: WordKind }) {
-  const t = useTheme();
   const tr = useT();
   const [word, setWord] = useState(initial);
   const [kind, setKind] = useState<WordKind>(initialKind ?? 'verb');
@@ -163,47 +182,37 @@ export function Conjugator({ initial = '', initialKind }: { initial?: string; in
   const c = w ? conjugate(w, kind, { nounHada }) : null;
   return (
     <View style={styles.gap}>
-      <Field
+      <SearchField
         value={word}
         onChangeText={(v) => {
           setWord(v);
           setAuto(true);
         }}
         placeholder="가다, 먹다, 덥다…"
-        autoCorrect={false}
-        autoCapitalize="none"
-        style={styles.input}
-        accessibilityLabel={tr('conjugateInput')}
       />
-      <Row style={styles.wrap}>
-        <Chip label={tr('typeVerbOne')} active={kind === 'verb'} onPress={() => (setKind('verb'), setAuto(false))} />
-        <Chip label={tr('typeAdjectiveOne')} active={kind === 'adjective'} onPress={() => (setKind('adjective'), setAuto(false))} />
-      </Row>
+      <SegmentedControl
+        value={kind}
+        onChange={(k) => {
+          setKind(k);
+          setAuto(false);
+        }}
+        options={[
+          { value: 'verb', label: tr('typeVerbOne') },
+          { value: 'adjective', label: tr('typeAdjectiveOne') },
+        ]}
+      />
       {w === '' ? <Body dim>{tr('conjugateHint')}</Body> : null}
       {w !== '' && !c ? <Body dim>{tr('conjugateNeedDa')}</Body> : null}
-      {c ? (
-        <Card>
-          <ConjugationTable c={c} />
-        </Card>
-      ) : null}
+      {c ? <ConjugationTable c={c} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  dueLabel: { fontSize: 13, fontWeight: '600' },
-  dueCount: { fontSize: 18, fontWeight: '700', marginBottom: space.sm },
   gap: { gap: space.sm },
-  wrap: { flexWrap: 'wrap', gap: space.sm },
-  section: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', marginTop: space.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1 },
-  pattern: { fontSize: 15, fontWeight: '700' },
-  title: { fontSize: 16, fontWeight: '600', marginTop: 2 },
-  summary: { fontSize: 13, marginTop: 2 },
-  badge: { fontSize: 11, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 2 },
-  formRow: { alignItems: 'center', paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
-  formLabel: { fontSize: 12 },
-  formText: { fontSize: 18, fontWeight: '600', marginTop: 1 },
-  input: { fontSize: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: size.row },
+  pattern: { fontSize: 15, lineHeight: 20, fontFamily: koreanFont, fontWeight: '700' },
+  formRow: { flexDirection: 'row', alignItems: 'center', paddingRight: space.sm },
+  formMain: { flex: 1, paddingHorizontal: space.lg, paddingVertical: space.sm, minHeight: size.row, justifyContent: 'center' },
 });

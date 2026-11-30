@@ -1,6 +1,6 @@
 // Listen to the hard words one after another: each word is spoken and shown with its
 // meaning, then a pause to repeat it. Nothing is saved: this is listening, not a test.
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -10,7 +10,8 @@ import { listenGapMs } from '../core/listening';
 import { getDifficultWords } from '../db/repo';
 import { speakKorean, stopSpeech } from '../services/speech';
 import { useApp } from '../state/store';
-import { Bar, Body, Btn, Card, Empty, IconBtn, Row, Screen } from '../ui/components';
+import { Btn, Empty, IconBtn, Row } from '../ui/components';
+import { StudyShell } from '../ui/StudyShell';
 import { useT } from '../ui/i18n';
 import { space, type as typeScale, useTheme } from '../ui/theme';
 import { useLoad } from '../ui/useLoad';
@@ -20,6 +21,7 @@ export default function Listen() {
   const dicts = (params.dicts ?? '').split(',').filter(Boolean);
   const t = useTheme();
   const tr = useT();
+  const router = useRouter();
   const rate = useApp((s) => s.settings.speechRate);
   const { data } = useLoad((db) => getDifficultWords(db, { dictionaryIds: dicts, limit: 100, now: Date.now() }), [params.dicts]);
   const words = data ?? [];
@@ -54,7 +56,15 @@ export default function Listen() {
     [],
   );
 
-  if (data && words.length === 0) return <Empty icon="smile" title={tr('hardNone')} />;
+  if (data && words.length === 0)
+    return (
+      <>
+        <Stack.Screen options={{ title: tr('hardListenAll'), headerShown: false }} />
+        <StudyShell progress={0} onClose={() => router.back()} closeLabel={tr('finish')} title={tr('hardListenAll')}>
+          <Empty icon="smile" title={tr('hardNone')} />
+        </StudyShell>
+      </>
+    );
   const w = words[Math.min(i, Math.max(0, words.length - 1))];
   const go = (n: number) => {
     setI(Math.max(0, Math.min(words.length - 1, n)));
@@ -71,31 +81,36 @@ export default function Listen() {
   };
 
   return (
-    <Screen footer={<Btn icon={playing ? 'pause' : 'play'} title={playing ? tr('listenPause') : tr('listenPlay')} disabled={!w} onPress={toggle} />}>
-      <Stack.Screen options={{ title: tr('hardListenAll') }} />
-      <Body dim>{tr('hardListenHint')}</Body>
-      {w ? (
-        <>
-          <Bar value={words.length ? (i + 1) / words.length : 0} />
-          <Body dim>{tr('listenPosition', { n: i + 1, total: words.length })}</Body>
-          <Card style={styles.card}>
-            <KoreanHero text={w.korean} inset={space.lg} style={{ color: t.text }} />
-            <Text style={[typeScale.translation, styles.center, { color: t.textDim }]}>{w.meaning ?? ''}</Text>
-          </Card>
-          <Row style={styles.controls}>
-            <IconBtn name="skip-back" label={tr('listenPrev')} color={t.primary} size={32} onPress={() => go(i - 1)} />
-            <IconBtn name="rotate-ccw" label={tr('listenAgain')} color={t.primary} size={32} onPress={() => speakKorean(w.korean)} />
-            <IconBtn name="skip-forward" label={tr('listenNext')} color={t.primary} size={32} onPress={() => go(i + 1)} />
-          </Row>
-        </>
-      ) : null}
-      <View />
-    </Screen>
+    <>
+      <Stack.Screen options={{ title: tr('hardListenAll'), headerShown: false }} />
+      <StudyShell
+        progress={words.length ? (i + 1) / words.length : 0}
+        onClose={() => router.back()}
+        closeLabel={tr('finish')}
+        title={tr('hardListenAll')}
+        badge={w ? tr('listenPosition', { n: i + 1, total: words.length }) : undefined}
+        footer={<Btn icon={playing ? 'pause' : 'play'} title={playing ? tr('listenPause') : tr('listenPlay')} disabled={!w} onPress={toggle} />}>
+        {w ? (
+          <>
+            <View style={styles.word}>
+              <KoreanHero text={w.korean} style={{ color: t.text }} />
+              <Text style={[typeScale.translation, styles.center, { color: t.textDim }]}>{w.meaning ?? ''}</Text>
+            </View>
+            <Row style={styles.controls}>
+              <IconBtn name="skip-back" label={tr('listenPrev')} color={t.primary} size={28} onPress={() => go(i - 1)} />
+              <IconBtn name="rotate-ccw" label={tr('listenAgain')} color={t.primary} size={28} onPress={() => speakKorean(w.korean)} />
+              <IconBtn name="skip-forward" label={tr('listenNext')} color={t.primary} size={28} onPress={() => go(i + 1)} />
+            </Row>
+          </>
+        ) : null}
+        <Text style={[typeScale.secondary, styles.center, { color: t.textDim }]}>{tr('hardListenHint')}</Text>
+      </StudyShell>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { alignItems: 'center', paddingVertical: space.xl, gap: space.sm },
+  word: { alignItems: 'center', gap: space.sm },
   center: { textAlign: 'center' },
   controls: { justifyContent: 'center', gap: space.xl },
 });

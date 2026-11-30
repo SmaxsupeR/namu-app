@@ -12,7 +12,7 @@ import { getDb } from '../db';
 import { applyEvent, finishSession, getDistractorPool, getEntries, getTodayWordIds, planFreePractice, planSession, startSession, type Entry, type FreeSource } from '../db/repo';
 import { prepareSpeech, speakKorean, stopSpeech } from '../services/speech';
 import { directionList, SLOW_RATE, useApp } from '../state/store';
-import { Body, Btn, EmptyState, Icon, IconBtn, LoadingState, Row } from '../ui/components';
+import { Body, Btn, EmptyState, Icon, IconBtn, ListenButton, LoadingState, Row } from '../ui/components';
 import { ListGroup, ListRow } from '../ui/rows';
 import { useConfirm } from '../ui/sheets';
 import { StudyShell } from '../ui/StudyShell';
@@ -406,7 +406,11 @@ export default function Study() {
         </Text>
       )}
       {settings.showRomanization && reading ? <Text style={[typeScale.transcription, { color: t.textDim }]}>{e.transcription ? reading : `≈ ${reading}`}</Text> : null}
-      {listen ? <AudioButton label={`${tr('listen')}: ${e.korean}`} onPress={() => speak(e.korean)} /> : null}
+      {listen ? (
+        <View style={styles.audio}>
+          <ListenButton label={`${tr('listen')}: ${e.korean}`} onPress={() => speak(e.korean)} />
+        </View>
+      ) : null}
     </View>
   );
   const meaning = <Text style={[typeScale.translation, styles.center]}>{meaningText(e)}</Text>;
@@ -607,14 +611,6 @@ export default function Study() {
 }
 
 /** Listen button under the word: a 48 dp circle, labelled for TalkBack. */
-function AudioButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} android_ripple={{ color: t.ripple, borderless: true }} hitSlop={4} style={[styles.audio, { backgroundColor: t.primarySoft }]}>
-      <Icon name="volume-2" size={22} color={t.primary} />
-    </Pressable>
-  );
-}
 
 function Outcome({ feedback: f, interval }: { feedback: Feedback; interval: (ms: number) => string }) {
   const t = useTheme();
@@ -693,7 +689,7 @@ function GradeBtn({ grade, disabled, onPress }: { grade: SelfGrade; disabled: bo
 
 const styles = StyleSheet.create({
   playBig: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
-  audio: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: 'center', justifyContent: 'center', marginTop: space.xs },
+  audio: { marginTop: space.xs },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   stage: { alignItems: 'center', paddingVertical: space.sm, gap: space.md },

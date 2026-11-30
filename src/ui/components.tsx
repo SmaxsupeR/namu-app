@@ -159,11 +159,17 @@ export function SearchField({
   onFilter,
   filtersActive,
   autoFocus,
+  onPaste,
+  filterLabel,
   ref,
 }: {
   value: string;
   onChangeText: (v: string) => void;
   placeholder: string;
+  /** Shows a paste button while the field is empty. */
+  onPaste?: () => void;
+  /** Spoken name of the filter button. */
+  filterLabel?: string;
   /** Shows a filter button; `filtersActive` marks it when filters are set. */
   onFilter?: () => void;
   filtersActive?: boolean;
@@ -188,9 +194,10 @@ export function SearchField({
         style={[styles.searchInput, { color: t.text }]}
       />
       {value !== '' ? <IconBtn name="x" label="×" color={t.textDim} size={18} onPress={() => onChangeText('')} /> : null}
+      {value === '' && onPaste ? <IconBtn name="clipboard" label="Paste" color={t.textDim} size={18} onPress={onPaste} /> : null}
       {onFilter ? (
         <View>
-          <IconBtn name="sliders" label="Filters" color={filtersActive ? t.primary : t.textDim} size={20} onPress={onFilter} />
+          <IconBtn name="sliders" label={filterLabel ?? 'Filters'} color={filtersActive ? t.primary : t.textDim} size={20} onPress={onFilter} />
           {filtersActive ? <View style={[styles.dot, { backgroundColor: t.primary }]} /> : null}
         </View>
       ) : null}
@@ -352,6 +359,16 @@ export function Fab({ icon, label, onPress }: { icon: IconName; label: string; o
   );
 }
 
+/** Listen to Korean text: a 48 dp round button, placed under the word it speaks. */
+export function ListenButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} android_ripple={{ color: t.ripple, borderless: true }} hitSlop={4} style={[styles.listen, { backgroundColor: t.primarySoft }]}>
+      <Feather name="volume-2" size={size.icon} color={t.primary} />
+    </Pressable>
+  );
+}
+
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.row, style]}>{children}</View>;
 }
@@ -362,6 +379,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', flexShrink: 1 },
   centerText: { textAlign: 'center' },
   content: { paddingHorizontal: space.lg, gap: space.md },
+  listen: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
   screenHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: size.touch },
   card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.sm, overflow: 'hidden' },

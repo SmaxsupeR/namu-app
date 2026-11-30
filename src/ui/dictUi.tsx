@@ -1,14 +1,14 @@
 // Building blocks of the dictionary tab and the word page.
 import { useEffect, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { WORD_TYPES, type WordType } from '../core/wordTypes';
 import { POS_RU, type DictFilter, type DictWord } from '../dict/lookup';
 import { subjectName, topicName, TOP_TOPICS, TOPIC_RU as TOPIC_SUBS } from '../dict/topics';
 import { cancelFullDict, downloadFullDict, fullDictSupported, refreshDictPack, useDictPack } from '../state/dictPack';
-import { Bar, Body, Btn, Card, Chip, Icon } from './components';
+import { Bar, Body, Btn, Card, Chip, Icon, Section } from './components';
 import { useT, type StringKey } from './i18n';
-import { space, useTheme } from './theme';
+import { space, type as typeScale, useTheme } from './theme';
 
 export const TYPE_LABEL: Record<WordType, StringKey> = {
   noun: 'typeNoun',
@@ -57,7 +57,7 @@ export function FullDictCard({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/** One line of a result list: word, type and level, first translations. */
+/** One line of a result list (rows share one surface): word, first translations, type and level. */
 export function WordRow({ word, onPress }: { word: DictWord; onPress: () => void }) {
   const t = useTheme();
   const tr = useT();
@@ -68,59 +68,54 @@ export function WordRow({ word, onPress }: { word: DictWord; onPress: () => void
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${word.word}: ${senses[0]?.ru ?? ''}`}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? t.surfaceAlt : t.surface, borderColor: t.border }]}>
+      android_ripple={{ color: t.ripple }}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: t.surfaceAlt }]}>
       <View style={styles.flex}>
-        <Text style={[styles.word, { color: t.text }]}>
+        <Text style={[typeScale.korean, { color: t.text }]}>
           {word.word}
-          {word.hom > 0 ? <Text style={[styles.hom, { color: t.textDim }]}> {word.hom}</Text> : null}
-          {word.origin && /[㐀-鿿]/.test(word.origin) ? <Text style={[styles.hanja, { color: t.textDim }]}>  {word.origin}</Text> : null}
+          {word.hom > 0 ? <Text style={[typeScale.caption, { color: t.textDim }]}> {word.hom}</Text> : null}
+          {word.origin && /[㐀-鿿]/.test(word.origin) ? <Text style={[typeScale.secondary, { color: t.textDim }]}>  {word.origin}</Text> : null}
         </Text>
-        <Text style={[styles.tr, { color: t.text }]} numberOfLines={2}>
+        <Text style={[typeScale.body, { color: t.text }]} numberOfLines={2}>
           {senses
             .slice(0, 3)
             .map((s) => s.ru)
             .join(' · ')}
         </Text>
-        {meta ? <Text style={[styles.meta, { color: t.textDim }]}>{meta}</Text> : null}
+        {meta ? <Text style={[typeScale.caption, { color: t.textDim }]}>{meta}</Text> : null}
       </View>
-      <Icon name="chevron-right" color={t.textDim} />
+      <Icon name="chevron-right" size={20} color={t.textDim} />
     </Pressable>
   );
 }
 
 function ChipRow({ children }: { children: ReactNode }) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} keyboardShouldPersistTaps="handled">
-      {children}
-    </ScrollView>
-  );
+  return <View style={styles.chipRow}>{children}</View>;
 }
 
 /** Filters of the dictionary tab: word type, level, topic (two levels) and learner situation. */
 export function FilterPanel({ filter, onChange, subjects }: { filter: DictFilter; onChange: (f: DictFilter) => void; subjects: string[] }) {
   const tr = useT();
-  const t = useTheme();
-  const label = [styles.label, { color: t.textDim }];
   const top = filter.topic?.split(' > ')[0];
   const subtopics = top ? Object.keys(TOPIC_SUBS).filter((k) => k.startsWith(`${top} > `)) : [];
   const set = (patch: Partial<DictFilter>) => onChange({ ...filter, ...patch });
   return (
     <View style={styles.panel}>
-      <Text style={label}>{tr('filterType')}</Text>
+      <Section>{tr('filterType')}</Section>
       <ChipRow>
         <Chip label={tr('all')} active={!filter.type} onPress={() => set({ type: undefined })} />
         {WORD_TYPES.filter((x) => x !== 'other').map((x) => (
           <Chip key={x} label={tr(TYPE_LABEL[x])} active={filter.type === x} onPress={() => set({ type: filter.type === x ? undefined : x })} />
         ))}
       </ChipRow>
-      <Text style={label}>{tr('filterLevel')}</Text>
+      <Section>{tr('filterLevel')}</Section>
       <ChipRow>
         <Chip label={tr('all')} active={filter.level === undefined} onPress={() => set({ level: undefined })} />
         {[1, 2, 3].map((l) => (
           <Chip key={l} label={tr(LEVEL_LABEL[l])} active={filter.level === l} onPress={() => set({ level: filter.level === l ? undefined : l })} />
         ))}
       </ChipRow>
-      <Text style={label}>{tr('filterTopic')}</Text>
+      <Section>{tr('filterTopic')}</Section>
       <ChipRow>
         <Chip label={tr('all')} active={!filter.topic} onPress={() => set({ topic: undefined })} />
         {TOP_TOPICS.map((x) => (
@@ -136,7 +131,7 @@ export function FilterPanel({ filter, onChange, subjects }: { filter: DictFilter
       ) : null}
       {subjects.length ? (
         <>
-          <Text style={label}>{tr('filterSituation')}</Text>
+          <Section>{tr('filterSituation')}</Section>
           <ChipRow>
             <Chip label={tr('all')} active={!filter.subject} onPress={() => set({ subject: undefined })} />
             {subjects.map((x) => (
@@ -153,13 +148,7 @@ export function FilterPanel({ filter, onChange, subjects }: { filter: DictFilter
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   cardTitle: { fontSize: 16, fontWeight: '700' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: 16, borderWidth: 1 },
-  word: { fontSize: 20, fontWeight: '700' },
-  hom: { fontSize: 13, fontWeight: '400' },
-  hanja: { fontSize: 14, fontWeight: '400' },
-  tr: { fontSize: 15, marginTop: 2 },
-  meta: { fontSize: 12, marginTop: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   panel: { gap: space.xs },
-  label: { fontSize: 12, fontWeight: '700', marginTop: space.xs, textTransform: 'uppercase' },
-  chipRow: { gap: space.sm, paddingVertical: 2 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

@@ -4,6 +4,12 @@ import { formatInterval } from '../core/scheduler';
 import { useApp, type Language } from '../state/store';
 
 const ru = {
+  meanings: 'Значения',
+  relatedWords: 'Связанные слова',
+  alreadyThere: 'уже есть',
+  addWordTitle: 'Добавить «{w}»',
+  addPickMeaning: 'Выберите хотя бы одно значение',
+  homonymN: 'омоним {n}',
   retry: 'Повторить',
   todayErrorTitle: 'Не удалось открыть план на сегодня',
   todayErrorText: 'Ваши слова на месте. Попробуйте ещё раз.',
@@ -614,6 +620,12 @@ type Strings = typeof ru;
 export type StringKey = keyof Strings;
 
 const en: Strings = {
+  meanings: 'Meanings',
+  relatedWords: 'Related words',
+  alreadyThere: 'already there',
+  addWordTitle: 'Add “{w}”',
+  addPickMeaning: 'Pick at least one meaning',
+  homonymN: 'homonym {n}',
   retry: 'Try again',
   todayErrorTitle: "Couldn't open today's plan",
   todayErrorText: 'Your words are safe. Please try again.',
