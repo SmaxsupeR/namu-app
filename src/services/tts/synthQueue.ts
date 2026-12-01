@@ -17,6 +17,8 @@ export interface QueueDeps {
   sha256: (s: string) => Promise<string>;
   /** Texts that need no synthesis (e.g. found in the pre-made dictionary audio). */
   alreadyAvailable?: (text: string) => Promise<boolean>;
+  /** Milliseconds until audio that is playing ends: background jobs wait so playback is not disturbed. */
+  playingMs?: () => number;
   now?: () => number;
   /** Runs fn after ms; returns a cancel function. */
   schedule?: (fn: () => void, ms: number) => () => void;
@@ -35,6 +37,8 @@ export type StepResult = 'done' | 'skipped' | 'failed' | 'idle' | 'waiting' | 'p
 
 /** Pause before re-checking a paused queue, and the gap between jobs. */
 export const RECHECK_MS = 30_000;
+/** Extra wait after playback ends before background synthesis resumes. */
+export const PLAYBACK_MARGIN_MS = 250;
 const GAP_MS: Record<Priority, number> = { 0: 0, 1: 50, 2: 300, 3: 800 };
 
 interface Row {
@@ -138,6 +142,9 @@ export function createSynthQueue(deps: QueueDeps) {
       paused = null;
       return later?.next_at ? { result: 'waiting', nextMs: Math.max(0, later.next_at - t) } : { result: 'idle', nextMs: null };
     }
+    // Background work waits while a word is being heard (the user is waiting for nothing here).
+    const playing = job.priority >= 1 ? Math.max(0, deps.playingMs?.() ?? 0) : 0;
+    if (playing > 0) return { result: 'waiting', nextMs: playing + PLAYBACK_MARGIN_MS };
     const reason = pausedUntil > t ? (paused ?? 'memory') : pauseReason(job.priority, await deps.conditions(), deps.foreground());
     if (reason) {
       paused = reason;

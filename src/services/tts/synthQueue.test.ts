@@ -4,7 +4,7 @@ import { migrate } from '../../db/schema';
 import { openTestDb } from '../../db/testing';
 import { createAudioCache } from './audioCache';
 import { MAX_ATTEMPTS, type DeviceConditions } from './queuePolicy';
-import { createSynthQueue } from './synthQueue';
+import { createSynthQueue, PLAYBACK_MARGIN_MS } from './synthQueue';
 
 const sha = async (s: string) => createHash('sha256').update(s).digest('hex');
 const GOOD: DeviceConditions = { battery: 80, charging: false, powerSave: false, thermal: 0, availRamMb: 3000, lowMemory: false };
@@ -14,7 +14,7 @@ async function setup(opts: { failTimes?: Map<string, number>; unavailable?: bool
   await migrate(db);
   const files = new Map<string, number>();
   const synthesized: string[] = [];
-  const world = { t: 1_000_000, cond: { ...GOOD }, fg: true, ctx: { pack: 'int8w@1', voice: 'F1' } as { pack: string; voice: string } | null, unavailable: opts.unavailable ?? false };
+  const world = { t: 1_000_000, cond: { ...GOOD }, fg: true, ctx: { pack: 'int8w@1', voice: 'F1' } as { pack: string; voice: string } | null, unavailable: opts.unavailable ?? false, playingMs: 0 };
   const fails = opts.failTimes ?? new Map();
   const cache = createAudioCache({
     db: async () => db,
@@ -43,6 +43,7 @@ async function setup(opts: { failTimes?: Map<string, number>; unavailable?: bool
       context: async () => world.ctx,
       conditions: async () => world.cond,
       foreground: () => world.fg,
+      playingMs: () => world.playingMs,
       sha256: sha,
       now: () => world.t,
       schedule: (fn, ms) => {
@@ -102,6 +103,20 @@ describe('synthesis queue', () => {
     // The user asks for the word again: it gets a fresh chance.
     await q.enqueue(['학교'], 0);
     expect((await q.status()).failed).toBe(0);
+  });
+
+  it('background work waits while a word is heard; the word the user waits for does not', async () => {
+    const s = await setup();
+    const q = s.make();
+    s.world.playingMs = 900;
+    await q.enqueue(['모두'], 1);
+    expect(await q.step()).toEqual({ result: 'waiting', nextMs: 900 + PLAYBACK_MARGIN_MS });
+    expect(s.synthesized).toEqual([]);
+    await q.enqueue(['지금'], 0);
+    expect((await q.step()).result).toBe('done');
+    s.world.playingMs = 0;
+    expect((await q.step()).result).toBe('done');
+    expect(s.synthesized).toEqual(['지금', '모두']);
   });
 
   it('pauses low priorities on a low battery but still prepares the current word', async () => {

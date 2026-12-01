@@ -82,6 +82,8 @@ export declare class NamuTtsNative extends NativeModule<Events> {
   /** speed: 1 is normal; other values change the tempo, not the pitch. */
   playFile(file: string, speed?: number): Promise<number>;
   stopPlayback(): void;
+  /** Milliseconds until the clip that is playing ends (0 when silent). Missing in older builds. */
+  playbackRemainingMs?(): number;
   /** Loads the handwriting model from a pack folder (rec.onnx + dict.txt). */
   inkLoad(dir: string): Promise<boolean>;
   /** Recognizes strokes (each x0, y0, x1, y1, …); `score` is the CTC loss of `expected` per character. */

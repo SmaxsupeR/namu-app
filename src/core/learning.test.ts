@@ -7,6 +7,7 @@ import {
   createSession,
   currentTask,
   GRADE,
+  interleaveDirections,
   isFinished,
   MAX_FAILS,
   progress,
@@ -294,5 +295,38 @@ describe('free practice sessions', () => {
       const { effects } = play(createFreeSession({ cards, method, hasChoice: () => true, countAsReview: false }), () => false);
       expect(effects.every((e) => e.type === 'attempt')).toBe(true);
     }
+  });
+});
+
+describe('directions alternate in a session', () => {
+  const dirsOf = (s: Session) => s.queue.filter((t): t is Extract<Task, { key: string }> => 'key' in t).map((t) => s.cards[t.key].direction);
+  const longestRun = (d: string[]) => d.reduce((m, x, i) => { const r = i > 0 && x === d[i - 1] ? m.cur + 1 : 1; return { cur: r, max: Math.max(m.max, r) }; }, { cur: 0, max: 0 }).max;
+
+  it('interleaves the two directions and keeps a word’s two questions apart', () => {
+    type Item = { entryId: string; direction: 'ko_ru' | 'ru_ko' };
+    const items: Item[] = [...['a', 'b', 'c', 'd'].map((id): Item => ({ entryId: id, direction: 'ko_ru' })), ...['a', 'b', 'c', 'd'].map((id): Item => ({ entryId: id, direction: 'ru_ko' }))];
+    const out = interleaveDirections(items);
+    expect(out.map((x) => x.direction)).toEqual(['ko_ru', 'ru_ko', 'ko_ru', 'ru_ko', 'ko_ru', 'ru_ko', 'ko_ru', 'ru_ko']);
+    expect(out).toHaveLength(8);
+    for (const id of ['a', 'b', 'c', 'd']) {
+      const pos = out.flatMap((x, i) => (x.entryId === id ? [i] : []));
+      expect(Math.abs(pos[1] - pos[0])).toBeGreaterThan(1);
+    }
+    expect(interleaveDirections(items.slice(0, 4))).toEqual(items.slice(0, 4));
+  });
+
+  it('due reviews do not come all in one direction first', () => {
+    const reviews = [...['a', 'b', 'c', 'd'].map((id) => ({ entryId: id, direction: 'ko_ru' as const })), { entryId: 'e', direction: 'ru_ko' as const }, { entryId: 'f', direction: 'ru_ko' as const }];
+    const s = createSession({ reviews, learning: [], fresh: [], directions: both, hasChoice: choice });
+    expect(dirsOf(s).slice(0, 4)).toEqual(['ko_ru', 'ru_ko', 'ko_ru', 'ru_ko']);
+  });
+
+  it('free practice in both directions alternates instead of asking all ko→ru first', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const seed = (entryId: string, direction: 'ko_ru' | 'ru_ko') => ({ entryId, direction, status: 'scheduled' as const, due: false, introduced: true });
+    const cards = [...ids.map((id) => seed(id, 'ko_ru')), ...ids.map((id) => seed(id, 'ru_ko'))];
+    const s = createFreeSession({ cards, method: 'keyboard' });
+    expect(longestRun(dirsOf(s))).toBe(1);
+    expect(Object.keys(s.cards)).toHaveLength(12);
   });
 });

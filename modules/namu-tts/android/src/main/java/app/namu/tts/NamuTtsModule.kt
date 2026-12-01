@@ -462,5 +462,8 @@ class NamuTtsModule : Module() {
     }
 
     Function("stopPlayback") { player.stop() }
+
+    /** Milliseconds until the clip that is playing ends (0 when silent). */
+    Function("playbackRemainingMs") { player.remainingMs().toDouble() }
   }
 }

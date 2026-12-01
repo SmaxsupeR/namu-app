@@ -129,6 +129,7 @@ export const synthQueue: SynthQueue | null =
         conditions: () => NamuTts!.conditions(),
         foreground: () => foreground,
         sha256: (s) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s),
+        playingMs: () => NamuTts!.playbackRemainingMs?.() ?? 0,
         alreadyAvailable: async (text) => (dictEngine?.hasAudio ? (await dictEngine.isReady()) && (await dictEngine.hasAudio(text)) : false),
       })
     : null;

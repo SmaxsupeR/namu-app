@@ -177,6 +177,27 @@ function ordered(directions: Direction[]): Direction[] {
   return DIRECTIONS.filter((d) => directions.includes(d));
 }
 
+/**
+ * Alternates directions (ko_ru, ru_ko, ko_ru, …) instead of asking all of one first; the
+ * order within a direction is kept. When the same words come in both directions, the second
+ * direction starts half-way through its list, so a word's two questions are far apart and
+ * one does not give away the other.
+ */
+export function interleaveDirections<T extends { entryId: string; direction: Direction }>(items: T[]): T[] {
+  const groups = DIRECTIONS.map((d) => items.filter((x) => x.direction === d)).filter((g) => g.length > 0);
+  if (groups.length < 2) return items;
+  const [first, second] = groups;
+  const inFirst = new Set(first.map((x) => x.entryId));
+  const shift = second.some((x) => inFirst.has(x.entryId)) ? Math.ceil(second.length / 2) : 0;
+  const rotated = [...second.slice(shift), ...second.slice(0, shift)];
+  const out: T[] = [];
+  for (let i = 0; i < Math.max(first.length, rotated.length); i++) {
+    if (i < first.length) out.push(first[i]);
+    if (i < rotated.length) out.push(rotated[i]);
+  }
+  return out;
+}
+
 function insertAt<T>(queue: T[], item: T, gap: number): T[] {
   const at = Math.min(gap, queue.length);
   return [...queue.slice(0, at), item, ...queue.slice(at)];
@@ -229,14 +250,14 @@ export function createSession(input: SessionInput): Session {
     if (task) queue.push(task);
   };
 
-  // 1. Due reviews.
-  for (const r of input.reviews) {
+  // 1. Due reviews, directions alternating.
+  for (const r of interleaveDirections(input.reviews)) {
     if (!directions.includes(r.direction) || cards[cardKey(r.entryId, r.direction)]) continue;
     push(add(r.entryId, r.direction, 'review', 0));
   }
 
   // 2. Cards already in training. A later direction waits while an earlier one is still training.
-  const learning = input.learning.filter((s) => directions.includes(s.direction) && !cards[cardKey(s.entryId, s.direction)]);
+  const learning = interleaveDirections(input.learning.filter((s) => directions.includes(s.direction) && !cards[cardKey(s.entryId, s.direction)]));
   const training = new Set(learning.map((s) => cardKey(s.entryId, s.direction)));
   const repeated = new Set<string>();
   for (const s of learning) {
@@ -291,7 +312,7 @@ export function createFreeSession(input: FreeInput): Session {
   const queue: Task[] = [];
   const shown = new Set<string>();
   const hasChoice = input.hasChoice ?? (() => false);
-  for (const seed of input.cards) {
+  for (const seed of interleaveDirections(input.cards)) {
     const key = cardKey(seed.entryId, seed.direction);
     if (cards[key]) continue;
     const choice = hasChoice(seed.entryId, seed.direction);

@@ -168,16 +168,6 @@ export default function Study() {
   // Leaving the session silences any word that is still being spoken.
   useEffect(() => () => void stopSpeech(), []);
 
-  // Pronounce a new word as soon as it is shown.
-  useEffect(() => {
-    if (task?.kind === 'intro' && entry && settings.autoSpeak) speak(entry.korean, true);
-  }, [task, entry, settings.autoSpeak, speak]);
-
-  // Listening: the word is heard as soon as its question appears (whatever autoSpeak says).
-  useEffect(() => {
-    if (listening && task && task.kind !== 'intro' && entry && !feedback) speak(entry.korean, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listening, task, entry]);
 
   /** Saves one event. `now` must be the same moment as the attempt's `at`. */
   const save = async (effects: Effect[], now = Date.now()) => {
@@ -213,6 +203,20 @@ export default function Study() {
   useEffect(() => {
     if (!feedback && task && entry) setShown({ task, entry, card });
   }, [feedback, task, entry, card]);
+
+  // Speech follows what is on screen, not the session, which moves on as soon as an answer
+  // is saved: otherwise the next new word started speaking while the previous answer was
+  // still shown (cutting off the word being spoken) and was silent when its own screen opened.
+  const shownTask = shown?.task;
+  useEffect(() => {
+    if (!shown || feedback) return;
+    // Pronounce a new word as soon as it is shown.
+    if (shown.task.kind === 'intro' && settings.autoSpeak) speak(shown.entry.korean, true);
+    // Listening: the word is heard as soon as its question appears (whatever autoSpeak says).
+    if (shown.task.kind !== 'intro' && listening) speak(shown.entry.korean, true);
+    // Only a new question on screen speaks; feedback and settings changes do not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownTask]);
 
   const goNext = () => {
     setFeedback(null);

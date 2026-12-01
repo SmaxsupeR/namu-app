@@ -67,6 +67,9 @@ class SupertonicEngine(dir: File, threads: Int, foldWeights: Boolean) : AutoClos
       setIntraOpNumThreads(threads)
       setInterOpNumThreads(1)
       setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+      // Worker threads sleep between operators instead of spinning: spinning kept every core
+      // busy during background synthesis and starved audio playback.
+      addConfigEntry("session.intra_op.allow_spinning", "0")
       // Weight-only quantized models: expand weights to float32 once at load (faster, more memory).
       if (foldWeights) addConfigEntry("session.disable_quant_qdq", "1")
     }

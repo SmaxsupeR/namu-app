@@ -11,6 +11,15 @@ import java.io.File
 class Player {
   private var track: AudioTrack? = null
   private var media: MediaPlayer? = null
+  /** When the current clip ends (System.nanoTime), so background work can wait for it. */
+  @Volatile private var endsAt = 0L
+
+  /** Milliseconds until the clip that is playing ends; 0 when nothing plays. */
+  fun remainingMs(): Long = maxOf(0L, (endsAt - System.nanoTime()) / 1_000_000)
+
+  private fun markPlaying(seconds: Double, speed: Float) {
+    endsAt = System.nanoTime() + (seconds / speed * 1e9).toLong()
+  }
 
   /**
    * Starts playback and returns the duration in seconds (at normal speed).
@@ -37,7 +46,9 @@ class Player {
       throw e
     }
     track = t
-    return pcm.samples.size.toDouble() / pcm.sampleRate
+    val seconds = pcm.samples.size.toDouble() / pcm.sampleRate
+    markPlaying(seconds, sp)
+    return seconds
   }
 
   /** MediaPlayer now and then fails to open a file it plays fine a moment later: try once more. */
@@ -64,11 +75,13 @@ class Player {
       throw e
     }
     media = m
+    markPlaying(m.duration / 1000.0, speed)
     return m.duration / 1000.0
   }
 
   @Synchronized
   fun stop() {
+    endsAt = 0L
     track?.let {
       runCatching { it.stop() }
       it.release()
