@@ -27,7 +27,7 @@ export default function FreePractice() {
   const router = useRouter();
   const attempts = useApp((s) => s.settings.practiceAttempts);
   const patchSettings = useApp((s) => s.patchSettings);
-  const linkMethod: FreeMethod | null = params.method === 'self_grade' || params.method === 'choice' || params.method === 'keyboard' ? params.method : null;
+  const linkMethod: FreeMethod | null = params.method === 'choice' ? 'choice' : params.method === 'keyboard' || params.method === 'self_grade' ? 'keyboard' : null;
   const [source, setSource] = useState<Source>(params.source === 'hard' ? 'hard' : params.source === 'today' ? 'today' : 'dicts');
   const [dicts, setDicts] = useState<string[]>(DEFAULT_FREE.dicts);
   const [picked, setPicked] = useState<string[]>([]);
@@ -101,7 +101,7 @@ export default function FreePractice() {
   };
 
   const dirLabel = { both: tr('dirBoth'), ko_ru: tr('dirKoRu'), ru_ko: tr('dirRuKo') }[dirs];
-  const methodLabel = { keyboard: tr('methodKeyboard'), self_grade: tr('methodSelf'), choice: tr('methodChoice') }[method];
+  const methodLabel = { keyboard: tr('methodKeyboard'), choice: tr('methodChoice') }[method];
   const summary = [listening ? null : dirLabel, methodLabel, tr('attemptsN', { n: attempts }), countAsReview && countable ? tr('countsAsReviewShort') : null].filter(Boolean).join(' · ');
 
   return (
@@ -224,11 +224,10 @@ export default function FreePractice() {
             onChange={setMethod}
             options={[
               { value: 'keyboard', label: tr('methodKeyboard') },
-              { value: 'self_grade', label: tr('methodSelf') },
               { value: 'choice', label: tr('methodChoiceShort') },
             ]}
           />
-          <Body dim>{tr(method === 'keyboard' ? 'methodKeyboardHint' : method === 'self_grade' ? 'methodSelfHint' : 'methodChoiceHint')}</Body>
+          <Body dim>{tr(method === 'keyboard' ? 'methodKeyboardHint' : 'methodChoiceHint')}</Body>
           <ListGroup>
             <ListRow
               title={tr('freeAttempts')}

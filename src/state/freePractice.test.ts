@@ -11,3 +11,10 @@ describe('free practice choice', () => {
     expect(parseFreeChoice(JSON.stringify({ dirs: 'sideways', method: 'telepathy', limit: 7 }))).toEqual(DEFAULT_FREE);
   });
 });
+
+describe('self-grading is gone', () => {
+  it('a stored self-graded choice from an older version becomes the keyboard', () => {
+    expect(parseFreeChoice(JSON.stringify({ dirs: 'both', method: 'self_grade', limit: 20 })).method).toBe('keyboard');
+    expect(parseFreeChoice(JSON.stringify({ method: 'choice' })).method).toBe('choice');
+  });
+});

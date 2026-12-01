@@ -5,14 +5,13 @@ import { Text } from '../ui/Text';
 import { KoreanHero } from '../ui/KoreanHero';
 import type { DiffPart } from '../core/answer';
 import type { Outcome as AttemptOutcome } from '../core/attempt';
-import { buildChoiceOptions, checkChoice, checkKeyboard, checkSelfGrade, listeningAnswerSide, type PromptMode } from '../core/exercises';
+import { buildChoiceOptions, checkChoice, checkKeyboard, listeningAnswerSide, type PromptMode } from '../core/exercises';
 import { answer, cardKey, completeIntro, createFreeSession, createSession, currentTask, progress, type Card as LearnCard, type Direction, type Effect, type RecallMethod, type Session, type Task } from '../core/learning';
-import type { SelfGrade } from '../core/model';
 import { getDb } from '../db';
 import { applyEvent, finishSession, getDistractorPool, getEntries, getTodayWordIds, planFreePractice, planSession, startSession, type Entry, type FreeSource } from '../db/repo';
 import { prepareSpeech, speakKorean, stopSpeech } from '../services/speech';
 import { directionList, SLOW_RATE, useApp } from '../state/store';
-import { Body, Btn, EmptyState, Icon, IconBtn, ListenButton, LoadingState, Row } from '../ui/components';
+import { Body, Btn, EmptyState, Icon, IconBtn, ListenButtons, LoadingState, Row } from '../ui/components';
 import { ListGroup, ListRow } from '../ui/rows';
 import { useConfirm } from '../ui/sheets';
 import { StudyShell } from '../ui/StudyShell';
@@ -37,7 +36,6 @@ interface Feedback {
   /** The stored form to show after a typo or another form. */
   expected?: string;
   /** Answered with the learner's own grade (no right/wrong verdict to show). */
-  selfGraded?: boolean;
 }
 
 const meaningText = (e: Entry) => e.meanings.join('; ');
@@ -52,7 +50,7 @@ type StudyParams = {
   ids?: string;
   /** Free practice: 'both' | 'ko_ru' | 'ru_ko'. */
   dirs?: string;
-  /** Free practice: 'choice' | 'keyboard' | 'self_grade'. */
+  /** Free practice: 'choice' | 'keyboard'. */
   method?: string;
   limit?: string;
   fails?: string;
@@ -62,11 +60,8 @@ type StudyParams = {
   prompt?: string;
 };
 
-const SELF_GRADES_SIMPLE: SelfGrade[] = ['again', 'good'];
-
 /** Words of a session, in the order they were met. */
 const sessionWordIds = (s: Session) => [...new Set(Object.values(s.cards).map((c) => c.entryId))];
-const SELF_GRADES_DETAILED: SelfGrade[] = ['again', 'hard', 'good', 'easy'];
 
 export default function Study() {
   const params = useLocalSearchParams<StudyParams>();
@@ -89,7 +84,6 @@ export default function Study() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [typed, setTyped] = useState('');
   /** Self-assessed card: the answer is shown, waiting for the learner's grade. */
-  const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const entries = useRef(new Map<string, Entry>());
   const options = useRef(new Map<string, string[]>());
@@ -132,14 +126,15 @@ export default function Study() {
         const seeds = await planFreePractice(db, { source, directions, now, limit: Math.max(1, Number(params.limit) || 20) });
         await loadOptions([...new Set(seeds.map((x) => x.entryId))]);
         if (seeds.length > 0) sessionId.current = await startSession(db, params.source === 'hard' ? 'hard_words' : 'practice', dicts, now, 'free');
-        const method = params.method === 'choice' || params.method === 'self_grade' ? params.method : 'keyboard';
+        // Answers are always checked (an old link may still ask for self-grading: it gets the keyboard).
+        const method = params.method === 'choice' ? 'choice' : 'keyboard';
         s = createFreeSession({ cards: seeds, method, prompt, countAsReview: params.count === '1', maxFails: Number(params.fails) || settings.practiceAttempts, hasChoice, sessionId: sessionId.current });
       } else {
         const directions = directionList(settings.directions);
         const plan = await planSession(db, { dictionaryIds: dicts, directions, now, newPerDay: settings.newPerDay, maxReviews: settings.maxReviews });
         await loadOptions([...new Set([...plan.reviews.map((r) => r.entryId), ...plan.learning.map((l) => l.entryId), ...plan.fresh])]);
         if (plan.reviews.length + plan.learning.length + plan.fresh.length > 0) sessionId.current = await startSession(db, 'learn', dicts, now);
-        s = createSession({ ...plan, directions, hasChoice, method: settings.answerMethod, sessionId: sessionId.current });
+        s = createSession({ ...plan, directions, hasChoice, method: 'keyboard', sessionId: sessionId.current });
       }
       todayWords.current = (await getTodayWordIds(db, { now, dictionaryIds: dicts })).length;
       shownAt.current = Date.now();
@@ -221,7 +216,6 @@ export default function Study() {
   const goNext = () => {
     setFeedback(null);
     setTyped('');
-    setRevealed(false);
     shownAt.current = Date.now();
   };
 
@@ -260,19 +254,6 @@ export default function Study() {
       { correct: r.correct, method: 'keyboard', typoCorrected: r.typo || r.form, given },
       { correct: r.correct, typo: r.typo, form: r.form, expected: r.expected, dontKnow, given, diff: dontKnow ? undefined : (r.diff ?? undefined) },
     );
-  };
-
-  /** Self-assessed card: show the answer, then the learner grades how well they knew it. */
-  const reveal = () => {
-    if (!card || feedback || busy) return;
-    setRevealed(true);
-    if (settings.autoSpeak && shown) speak(shown.entry.korean, true);
-  };
-
-  const grade = (g: SelfGrade) => {
-    if (!revealed || feedback || busy) return;
-    const ok = checkSelfGrade(g).correct;
-    commit({ correct: ok, method: 'self_grade', selfGrade: g }, { correct: ok, selfGraded: true });
   };
 
   const close = useCallback(async () => {
@@ -317,7 +298,7 @@ export default function Study() {
       ids: (ids ?? []).join(','),
       dicts: dicts.join(','),
       dirs: 'both',
-      method: settings.answerMethod,
+      method: 'keyboard',
       limit: String(ids ? ids.length : 50),
     });
     router.replace(`/study?${q.toString()}`);
@@ -412,7 +393,12 @@ export default function Study() {
       {settings.showRomanization && reading ? <Text style={[typeScale.transcription, { color: t.textDim }]}>{e.transcription ? reading : `≈ ${reading}`}</Text> : null}
       {listen ? (
         <View style={styles.audio}>
-          <ListenButton label={`${tr('listen')}: ${e.korean}`} onPress={() => speak(e.korean)} />
+          <ListenButtons
+            label={`${tr('listen')}: ${e.korean}`}
+            slowLabel={`${tr('listenSlow')}: ${e.korean}`}
+            onPlay={() => speak(e.korean)}
+            onSlow={() => speakKorean(e.korean, SLOW_RATE)}
+          />
         </View>
       ) : null}
     </View>
@@ -423,6 +409,14 @@ export default function Study() {
     <View style={styles.centered}>
       <Text style={[typeScale.koreanSentence, keepWords, styles.center]}>{e.example}</Text>
       {e.exampleTranslation ? <Text style={[typeScale.body, styles.center, { color: t.textDim }]}>{e.exampleTranslation}</Text> : null}
+      <View style={styles.audio}>
+        <ListenButtons
+          label={`${tr('listen')}: ${e.example}`}
+          slowLabel={`${tr('listenSlow')}: ${e.example}`}
+          onPlay={() => speak(e.example!)}
+          onSlow={() => speakKorean(e.example!, SLOW_RATE)}
+        />
+      </View>
     </View>
   ) : null;
 
@@ -527,36 +521,6 @@ export default function Study() {
         </>
       );
       footer = feedback ? <Btn title={tr('next')} disabled={busy} onPress={goNext} /> : null;
-    } else if (recallMethod === 'self_grade') {
-      // ---------- Self-assessed card: recall, show the answer, grade yourself ----------
-      title = listening ? listenTitle : dir === 'ko_ru' ? tr('stepSelfKoRu') : tr('stepSelfRuKo');
-      const grades = settings.detailedGrading ? SELF_GRADES_DETAILED : SELF_GRADES_SIMPLE;
-      content = (
-        <>
-          <View style={styles.stage}>
-            {front(revealed || !!feedback)}
-            {revealed || feedback ? (
-              <>
-                {listening ? null : divider}
-                {listening ? null : dir === 'ko_ru' ? meaning : korean()}
-                {example}
-              </>
-            ) : null}
-          </View>
-          {feedback ? <Outcome feedback={feedback} interval={interval} /> : revealed ? <Body dim style={styles.center}>{tr('selfGradeHint')}</Body> : null}
-        </>
-      );
-      footer = feedback ? (
-        <Btn title={tr('next')} disabled={busy} onPress={goNext} />
-      ) : !revealed ? (
-        <Btn title={tr('showAnswer')} onPress={reveal} />
-      ) : (
-        <Row style={styles.buttons}>
-          {grades.map((g) => (
-            <GradeBtn key={g} grade={g} disabled={busy} onPress={() => grade(g)} />
-          ))}
-        </Row>
-      );
     } else {
       // ---------- Recall (training, review or relearning) ----------
       title = listening ? listenTitle : dir === 'ko_ru' ? tr('stepRecallKoRu') : tr('stepRecallRuKo');
@@ -620,7 +584,7 @@ function Outcome({ feedback: f, interval }: { feedback: Feedback; interval: (ms:
   const t = useTheme();
   const tr = useT();
   const ok = f.correct;
-  const heading = f.selfGraded ? (ok ? tr('selfGradedOk') : tr('dontKnowShown')) : ok ? (f.form ? tr('correctForm') : f.typo ? tr('correctTypo') : tr('correct')) : f.dontKnow ? tr('dontKnowShown') : tr('wrong');
+  const heading = ok ? (f.form ? tr('correctForm') : f.typo ? tr('correctTypo') : tr('correct')) : f.dontKnow ? tr('dontKnowShown') : tr('wrong');
   return (
     <View style={[styles.outcome, { backgroundColor: ok ? t.successSoft : t.dangerSoft }]}>
       <Row style={styles.between}>
@@ -670,27 +634,6 @@ function Outcome({ feedback: f, interval }: { feedback: Feedback; interval: (ms:
   );
 }
 
-const GRADE_STYLE: Record<SelfGrade, { key: 'again' | 'hard' | 'remember' | 'easy'; tone: 'danger' | 'warn' | 'primary' | 'info' }> = {
-  again: { key: 'again', tone: 'danger' },
-  hard: { key: 'hard', tone: 'warn' },
-  good: { key: 'remember', tone: 'primary' },
-  easy: { key: 'easy', tone: 'info' },
-};
-
-function GradeBtn({ grade, disabled, onPress }: { grade: SelfGrade; disabled: boolean; onPress: () => void }) {
-  const t = useTheme();
-  const tr = useT();
-  const { key, tone } = GRADE_STYLE[grade];
-  const bg = { danger: t.dangerSoft, warn: t.warnSoft, primary: t.primarySoft, info: t.infoSoft }[tone];
-  return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={tr(key)} android_ripple={{ color: '#00000022' }} style={[styles.grade, { backgroundColor: bg }]}>
-      <Text style={[styles.gradeText, { color: t[tone] }]} numberOfLines={1} adjustsFontSizeToFit>
-        {tr(key)}
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   playBig: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
   audio: { marginTop: space.xs },
@@ -716,6 +659,4 @@ const styles = StyleSheet.create({
   diffLabel: { fontSize: 12, fontWeight: '600', marginTop: 4 },
   diffLine: { ...typeScale.koreanOption },
   buttons: { gap: space.sm },
-  grade: { flex: 1, minHeight: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, overflow: 'hidden' },
-  gradeText: { fontSize: 16, fontWeight: '700' },
 });

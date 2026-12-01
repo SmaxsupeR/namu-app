@@ -38,7 +38,6 @@ export default function Explore() {
       <Section>{tr('explorePractice')}</Section>
       <ListGroup>
         <ListRow icon="play-circle" title={tr('freeTitle')} subtitle={tr('exploreFreeHint')} onPress={() => router.push('/free')} />
-        <ListRow icon="layers" title={tr('exploreCards')} subtitle={tr('exploreCardsHint')} onPress={() => router.push('/free?method=self_grade')} />
         <ListRow icon="headphones" title={tr('modeListening')} subtitle={tr('exploreListeningHint')} onPress={() => router.push('/free?prompt=audio')} />
         <ListRow icon="edit-3" title={tr('promptDictation')} subtitle={tr('exploreDictationHint')} onPress={() => router.push('/free?prompt=dictation')} />
         <ListRow

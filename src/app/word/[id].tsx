@@ -12,8 +12,8 @@ import { dictionaryEdition, getDictionary, type Edition } from '../../dict';
 import { findWordId, getWordDetail, POS_RU, translationOf, type DictExample, type DictWordDetail } from '../../dict/lookup';
 import { subjectName, topicName } from '../../dict/topics';
 import { prepareSpeech, speakKorean } from '../../services/speech';
-import { useApp } from '../../state/store';
-import { Btn, Chip, Empty, Icon, IconBtn, ListenButton, LoadingState, Screen, Section } from '../../ui/components';
+import { SLOW_RATE, useApp } from '../../state/store';
+import { Btn, Chip, Empty, Icon, IconBtn, ListenButtons, LoadingState, Screen, Section } from '../../ui/components';
 import { FullDictCard, LEVEL_LABEL } from '../../ui/dictUi';
 import { conjugate } from '../../grammar/conjugate';
 import { KEY_FORMS } from '../../grammar/labels';
@@ -68,8 +68,8 @@ export default function WordScreen() {
     })().catch(() => setWord(null));
   }, [id]);
 
-  const speak = async (text: string) => {
-    if (!(await speakKorean(text))) setNotice(tr('noVoiceText'));
+  const speak = async (text: string, rate?: number) => {
+    if (!(await speakKorean(text, rate))) setNotice(tr('noVoiceText'));
   };
 
   const openRelated = async (w: string, hom: number) => {
@@ -155,7 +155,12 @@ export default function WordScreen() {
         {word.origin ? <Text style={[styles.hanja, { color: t.text }]}>{word.origin}</Text> : null}
         {meta ? <Text style={[typeScale.secondary, { color: t.textDim }]}>{meta}</Text> : null}
         <View style={styles.listen}>
-          <ListenButton label={`${tr('listen')}: ${word.word}`} onPress={() => speak(headword(word))} />
+          <ListenButtons
+            label={`${tr('listen')}: ${word.word}`}
+            slowLabel={`${tr('listenSlow')}: ${word.word}`}
+            onPlay={() => speak(headword(word))}
+            onSlow={() => speak(headword(word), SLOW_RATE)}
+          />
         </View>
         {tags ? <Text style={[typeScale.caption, styles.center, { color: t.textDim }]}>{tags}</Text> : null}
       </View>

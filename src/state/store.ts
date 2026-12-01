@@ -74,7 +74,8 @@ export function settingsFromPrefs(prefs: Record<string, string>): Settings {
       const value = JSON.parse(prefs[key]);
       if (typeof value !== typeof DEFAULT_SETTINGS[key]) continue;
       if (key === 'directions' && !['both', 'ko_ru', 'ru_ko'].includes(value)) continue;
-      if (key === 'answerMethod' && !['keyboard', 'self_grade'].includes(value)) continue;
+      // Self-grading was removed: answers are always checked, whatever an older version stored.
+      if (key === 'answerMethod') continue;
       if (key === 'ttsEngine' && !ENGINE_PREFERENCES.includes(value)) continue;
       if (key === 'ttsVoice' && !isVoiceId(value)) continue;
       if (key === 'ttsCacheLimitMb' && !CACHE_LIMITS_MB.includes(value)) continue;

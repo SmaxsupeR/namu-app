@@ -1,6 +1,7 @@
 // Shared building blocks. Colors, type and sizes come from theme.ts only; icons are Feather
 // (one outline family, the design Lucide grew from). Every control is at least 48 dp.
 import Feather from '@expo/vector-icons/Feather';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { ComponentProps, ComponentRef, ReactNode, Ref } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -369,6 +370,19 @@ export function ListenButton({ label, onPress }: { label: string; onPress: () =>
   );
 }
 
+/** Normal and slow listening side by side, under the word they speak. */
+export function ListenButtons({ label, slowLabel, onPlay, onSlow }: { label: string; slowLabel: string; onPlay: () => void; onSlow: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={styles.listenPair}>
+      <ListenButton label={label} onPress={onPlay} />
+      <Pressable onPress={onSlow} accessibilityRole="button" accessibilityLabel={slowLabel} android_ripple={{ color: t.ripple, borderless: true }} hitSlop={4} style={[styles.listen, { backgroundColor: t.surfaceAlt }]}>
+        <MaterialCommunityIcons name="tortoise" size={size.icon + 2} color={t.primary} />
+      </Pressable>
+    </View>
+  );
+}
+
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.row, style]}>{children}</View>;
 }
@@ -379,6 +393,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', flexShrink: 1 },
   centerText: { textAlign: 'center' },
   content: { paddingHorizontal: space.lg, gap: space.md },
+  listenPair: { flexDirection: 'row', gap: space.md, justifyContent: 'center' },
   listen: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
   screenHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: size.touch },

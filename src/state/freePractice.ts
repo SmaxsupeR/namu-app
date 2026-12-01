@@ -1,7 +1,8 @@
 // The last free-practice choices, so the next session starts the same way. Stored as one
 // preference (JSON); anything missing or invalid falls back to the defaults of UX.md.
 export type FreeDirs = 'both' | 'ko_ru' | 'ru_ko';
-export type FreeMethod = 'keyboard' | 'self_grade' | 'choice';
+/** How answers are given; both are checked by the app (self-grading was removed). */
+export type FreeMethod = 'keyboard' | 'choice';
 
 export interface FreeChoice {
   /** Dictionary ids; empty = all dictionaries. */
@@ -23,7 +24,8 @@ export function parseFreeChoice(text: string | null | undefined, existingDicts?:
     return {
       dicts,
       dirs: v.dirs === 'ko_ru' || v.dirs === 'ru_ko' || v.dirs === 'both' ? v.dirs : DEFAULT_FREE.dirs,
-      method: v.method === 'self_grade' || v.method === 'choice' || v.method === 'keyboard' ? v.method : DEFAULT_FREE.method,
+      // A stored 'self_grade' from older versions becomes the keyboard.
+      method: v.method === 'choice' ? 'choice' : DEFAULT_FREE.method,
       limit: FREE_COUNTS.includes(v.limit as number) ? (v.limit as number) : DEFAULT_FREE.limit,
     };
   } catch {

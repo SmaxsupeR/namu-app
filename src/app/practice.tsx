@@ -41,10 +41,6 @@ export default function Practice() {
     getDb().then((db) => savePreference(db, 'directions', JSON.stringify(directions))).catch(() => {});
   };
 
-  const setMethod = (answerMethod: 'keyboard' | 'self_grade') => {
-    patchSettings({ answerMethod });
-    getDb().then((db) => savePreference(db, 'answerMethod', JSON.stringify(answerMethod))).catch(() => {});
-  };
 
   if (data && data.dictionaries.length === 0) {
     return (
@@ -110,12 +106,6 @@ export default function Practice() {
         </Pressable>
       ))}
 
-      <Section>{tr('answerMethod')}</Section>
-      <View style={styles.chips}>
-        <Chip label={tr('methodKeyboard')} active={settings.answerMethod === 'keyboard'} onPress={() => setMethod('keyboard')} />
-        <Chip label={tr('methodSelf')} active={settings.answerMethod === 'self_grade'} onPress={() => setMethod('self_grade')} />
-      </View>
-      <Body dim>{settings.answerMethod === 'keyboard' ? tr('methodKeyboardHint') : tr('methodSelfHint')}</Body>
 
       <Card>{data ? lines.length > 0 ? lines.map((l, i) => <Body key={i}>{l as string}</Body>) : <Body dim>{tr('nothingToStudyText')}</Body> : null}</Card>
       <Btn title={tr('start')} icon="play" disabled={total === 0} onPress={() => router.push(`/study?dicts=${(data?.ids ?? []).join(',')}`)} />

@@ -68,7 +68,7 @@ export default function SettingsScreen() {
     </Row>
   );
 
-  const toggle = (label: string, key: 'showRomanization' | 'strictSpacing' | 'autoSpeak' | 'detailedGrading', hint?: string) => (
+  const toggle = (label: string, key: 'showRomanization' | 'strictSpacing' | 'autoSpeak', hint?: string) => (
     <View>
       <Row style={styles.between}>
         <Text style={[styles.label, { color: t.text }]}>{label}</Text>
@@ -110,22 +110,11 @@ export default function SettingsScreen() {
           ]}
         />
         <Body dim>{tr(settings.directions === 'both' ? 'dirBothHint' : settings.directions === 'ko_ru' ? 'dirKoRuHint' : 'dirRuKoHint')}</Body>
-        <Text style={[styles.label, { color: t.text }]}>{tr('answerMethod')}</Text>
-        <SegmentedControl
-          value={settings.answerMethod}
-          onChange={(v) => update('answerMethod', v)}
-          options={[
-            { value: 'keyboard', label: tr('methodKeyboard') },
-            { value: 'self_grade', label: tr('methodSelf') },
-          ]}
-        />
-        <Body dim>{tr(settings.answerMethod === 'keyboard' ? 'methodKeyboardHint' : 'methodSelfHint')}</Body>
       </Card>
       <Card>
         {toggle(tr('showRomanization'), 'showRomanization', tr('showRomanizationHint'))}
         {toggle(tr('strictSpacing'), 'strictSpacing')}
         {toggle(tr('autoSpeak'), 'autoSpeak')}
-        {toggle(tr('detailedGrading'), 'detailedGrading', tr('detailedGradingHint'))}
       </Card>
 
       {InkCanvas ? (
