@@ -79,8 +79,14 @@ class Player {
     return m.duration / 1000.0
   }
 
+  /**
+   * Stops what is playing. A clip cut off in the middle (a new tap, the next word) is
+   * faded out over a few milliseconds first: stopping mid-syllable jumps the waveform
+   * to zero, which is heard as a click. A clip that already ended stops at once.
+   */
   @Synchronized
   fun stop() {
+    if (remainingMs() > 0) fadeOut()
     endsAt = 0L
     track?.let {
       runCatching { it.stop() }
@@ -92,5 +98,23 @@ class Player {
       it.release()
     }
     media = null
+  }
+
+  /** Lowers the volume to zero in small steps (about 18 ms in all); the mixer smooths each step. */
+  private fun fadeOut() {
+    val t = track
+    val m = media
+    if (t == null && m == null) return
+    for (i in FADE_STEPS - 1 downTo 0) {
+      val v = i.toFloat() / FADE_STEPS
+      runCatching { t?.setVolume(v) }
+      runCatching { m?.setVolume(v, v) }
+      Thread.sleep(FADE_STEP_MS)
+    }
+  }
+
+  private companion object {
+    const val FADE_STEPS = 6
+    const val FADE_STEP_MS = 3L
   }
 }
