@@ -6,6 +6,7 @@ import { useContext, type ComponentProps, type ComponentRef, type ReactNode, typ
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLineLimit } from './fontScale';
 import { useT } from './i18n';
 import { Text } from './Text';
 import { fonts, radius, size, space, type as typeScale, useTheme } from './theme';
@@ -102,6 +103,7 @@ export function Btn({
   const t = useTheme();
   const bg = { primary: t.primary, soft: t.primarySoft, ghost: 'transparent', danger: 'transparent' }[kind];
   const fg = { primary: t.onPrimary, soft: t.primary, ghost: t.primary, danger: t.danger }[kind];
+  const lines = useLineLimit(1);
   return (
     <Pressable
       onPress={onPress}
@@ -113,7 +115,7 @@ export function Btn({
       style={[styles.btn, small && styles.btnSmall, { backgroundColor: bg, opacity: disabled ? 0.45 : 1 }, style]}>
       {icon ? <Feather name={icon} size={small ? size.iconSmall : 20} color={fg} /> : null}
       <View style={styles.center}>
-        <Text style={[typeScale.button, small && styles.btnTextSmall, { color: fg }]} numberOfLines={1}>
+        <Text style={[typeScale.button, small && styles.btnTextSmall, styles.centerText, { color: fg }]} numberOfLines={lines}>
           {title}
         </Text>
         {hint ? <Text style={[styles.btnHint, { color: fg }]}>{hint}</Text> : null}
@@ -220,6 +222,7 @@ export function SearchField({
 
 export function Chip({ label, active, onPress, icon }: { label: string; active?: boolean; onPress?: () => void; icon?: IconName }) {
   const t = useTheme();
+  const lines = useLineLimit(1);
   return (
     <Pressable
       onPress={onPress}
@@ -230,7 +233,7 @@ export function Chip({ label, active, onPress, icon }: { label: string; active?:
       hitSlop={{ top: 6, bottom: 6 }}
       style={[styles.chip, { backgroundColor: active ? t.primarySoft : 'transparent', borderColor: active ? t.primary : t.border }]}>
       {icon ? <Feather name={icon} size={16} color={active ? t.primary : t.textDim} /> : null}
-      <Text style={[styles.chipText, { color: active ? t.primary : t.text }]} numberOfLines={1}>
+      <Text style={[styles.chipText, { color: active ? t.primary : t.text }]} numberOfLines={lines}>
         {label}
       </Text>
     </Pressable>
@@ -251,8 +254,9 @@ export function SegmentedControl<T extends string>({ value, options, onChange }:
             accessibilityRole="tab"
             accessibilityLabel={o.label}
             accessibilityState={{ selected: on }}
+            hitSlop={3}
             style={[styles.segment, on && [styles.segmentOn, { backgroundColor: t.surface, borderColor: t.border }]]}>
-            <Text style={[typeScale.caption, { color: on ? t.text : t.textDim, fontWeight: on ? '600' : '500' }]} numberOfLines={1}>
+            <Text style={[typeScale.caption, { color: on ? t.text : t.textDim, fontWeight: on ? '600' : '500' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
               {o.label}
             </Text>
           </Pressable>
@@ -422,7 +426,7 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.md, borderWidth: 1, paddingLeft: space.md, minHeight: size.touch + 4 },
   searchInput: { flex: 1, minWidth: 0, fontSize: 16, fontFamily: fonts.regular, paddingHorizontal: space.sm, paddingVertical: space.sm },
   dot: { position: 'absolute', top: 12, right: 12, width: 7, height: 7, borderRadius: 4 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, minHeight: 36, borderRadius: radius.pill, borderWidth: 1, maxWidth: 260 },
+  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: space.md, minHeight: 36, minWidth: size.touch, borderRadius: radius.pill, borderWidth: 1, maxWidth: 260 },
   chipText: { fontSize: 14, fontWeight: '500', flexShrink: 1 },
   segmented: { flexDirection: 'row', borderRadius: radius.md, padding: 3, gap: 3 },
   segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md - 3, paddingHorizontal: space.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent' },

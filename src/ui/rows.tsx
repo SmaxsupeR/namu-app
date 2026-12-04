@@ -3,6 +3,7 @@ import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import type { Mastery } from '../core/scheduler';
 import { Icon, IconBtn, type IconName } from './components';
+import { useLineLimit } from './fontScale';
 import { Text } from './Text';
 import { radius, size, space, type as typeScale, useTheme } from './theme';
 
@@ -56,16 +57,17 @@ export function ListRow({
   disabled?: boolean;
 }) {
   const t = useTheme();
+  const lines = useLineLimit(2);
   const label = [title, subtitle, value].filter(Boolean).join('. ');
   const body = (
     <>
       {icon || leading ? <View style={styles.leading}>{leading ?? <Icon name={icon!} color={iconColor ?? t.primary} />}</View> : null}
       <View style={styles.texts}>
-        <Text style={typeScale.bodyStrong} numberOfLines={2}>
+        <Text style={typeScale.bodyStrong} numberOfLines={lines}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[typeScale.secondary, { color: t.textDim }]} numberOfLines={2}>
+          <Text style={[typeScale.secondary, { color: t.textDim }]} numberOfLines={lines}>
             {subtitle}
           </Text>
         ) : null}
