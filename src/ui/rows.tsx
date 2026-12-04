@@ -180,10 +180,11 @@ export function SettingsRow({
         android_ripple={{ color: t.ripple }}
         style={styles.row}>
         <View style={styles.texts}>
-          <Text style={typeScale.body}>{label}</Text>
+          <Text style={typeScale.bodyStrong}>{label}</Text>
           {hint ? <Text style={[typeScale.secondary, { color: t.textDim }]}>{hint}</Text> : null}
         </View>
-        <Switch value={toggle} onValueChange={onToggle} trackColor={{ true: t.primary, false: t.border }} thumbColor={t.surface} importantForAccessibility="no" />
+        {/* Off: a visible thumb on a muted track, in both themes. */}
+        <Switch value={toggle} onValueChange={onToggle} trackColor={{ true: t.primary, false: t.border }} thumbColor={toggle ? t.surface : t.textDim} importantForAccessibility="no" />
       </Pressable>
     );
   }

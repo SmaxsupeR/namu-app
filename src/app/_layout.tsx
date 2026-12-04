@@ -83,6 +83,8 @@ export default function RootLayout() {
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: tr('settings') }} />
+        <Stack.Screen name="settings-learning" options={{ title: tr('settingsScheduler') }} />
+        <Stack.Screen name="settings-voice" options={{ title: tr('voiceTitle') }} />
         <Stack.Screen name="free" options={{ title: tr('freeTitle') }} />
         <Stack.Screen name="listen" options={{ title: tr('hardListenAll') }} />
         <Stack.Screen name="ink-lab" options={{ title: tr('inkLabTitle') }} />

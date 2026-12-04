@@ -1,31 +1,30 @@
+// Settings, grouped by purpose: language, study, speech, data, about. Each row
+// shows its current value; choices open in a bottom sheet. The scheduler's
+// target recall and the voice pack live one level deeper.
 import { useRouter } from 'expo-router';
-import { Alert, StyleSheet, Switch, View } from 'react-native';
-import { Text } from '../ui/Text';
+import { useState } from 'react';
+import { Alert } from 'react-native';
 import { getDb } from '../db';
-import { exportBackup, parseBackup, restoreBackup, savePreference } from '../db/repo';
+import { exportBackup, parseBackup, restoreBackup } from '../db/repo';
 import { pickTextFile, shareTextFile, stamp } from '../services/files';
 import { useApp, type Settings } from '../state/store';
-import { Body, Btn, Card, Chip, IconBtn, Row, Screen, Section, SegmentedControl } from '../ui/components';
+import { Body, Screen, Section } from '../ui/components';
 import { useT } from '../ui/i18n';
-import { space, useTheme } from '../ui/theme';
-import { VoiceSettings } from '../ui/VoiceSettings';
+import { ListGroup, ListRow, SettingsRow } from '../ui/rows';
+import { ChoiceSheet, NumberSheet, useUpdateSetting } from '../ui/settingsUi';
 import { rememberBackup } from '../ui/WebHints';
 import { InkCanvas } from '../../modules/namu-tts/InkCanvas';
 
+type Sheet = null | 'language' | 'newPerDay' | 'maxReviews' | 'directions';
+
 export default function SettingsScreen() {
-  const t = useTheme();
   const router = useRouter();
   const tr = useT();
   const settings = useApp((s) => s.settings);
-  const patchSettings = useApp((s) => s.patchSettings);
   const touch = useApp((s) => s.touch);
-
-  const update = <K extends keyof Settings>(key: K, value: Settings[K]) => {
-    patchSettings({ [key]: value } as Partial<Settings>);
-    getDb()
-      .then((db) => savePreference(db, key, JSON.stringify(value)))
-      .catch((e: unknown) => Alert.alert(tr('error'), e instanceof Error ? e.message : String(e)));
-  };
+  const update = useUpdateSetting();
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const close = () => setSheet(null);
 
   const backup = async () => {
     try {
@@ -57,97 +56,65 @@ export default function SettingsScreen() {
     }
   };
 
-  const stepper = (label: string, key: 'newPerDay' | 'maxReviews', step: number, min: number, max: number) => (
-    <Row style={styles.between}>
-      <Text style={[styles.label, { color: t.text }]}>{label}</Text>
-      <Row>
-        <IconBtn name="minus-circle" label={`${label} −`} color={t.primary} onPress={() => update(key, Math.max(min, settings[key] - step))} />
-        <Text style={[styles.value, { color: t.text }]}>{settings[key]}</Text>
-        <IconBtn name="plus-circle" label={`${label} +`} color={t.primary} onPress={() => update(key, Math.min(max, settings[key] + step))} />
-      </Row>
-    </Row>
-  );
-
-  const toggle = (label: string, key: 'showRomanization' | 'strictSpacing' | 'autoSpeak', hint?: string) => (
-    <View>
-      <Row style={styles.between}>
-        <Text style={[styles.label, { color: t.text }]}>{label}</Text>
-        <Switch value={settings[key]} onValueChange={(v) => update(key, v)} trackColor={{ true: t.primary }} accessibilityLabel={label} />
-      </Row>
-      {hint ? <Body dim>{hint}</Body> : null}
-    </View>
-  );
+  const directions: { value: Settings['directions']; label: string; hint: string }[] = [
+    { value: 'both', label: tr('dirBothShort'), hint: tr('dirBothHint') },
+    { value: 'ko_ru', label: tr('dirKoRu'), hint: tr('dirKoRuHint') },
+    { value: 'ru_ko', label: tr('dirRuKo'), hint: tr('dirRuKoHint') },
+  ];
+  const languages = [
+    { value: 'ru' as const, label: 'Русский' },
+    { value: 'en' as const, label: 'English' },
+  ];
 
   return (
     <Screen>
       <Section>{tr('language')}</Section>
-      <View style={styles.chips}>
-        <Chip label="Русский" active={settings.language === 'ru'} onPress={() => update('language', 'ru')} />
-        <Chip label="English" active={settings.language === 'en'} onPress={() => update('language', 'en')} />
-      </View>
+      <ListGroup>
+        <SettingsRow label={tr('settingsLanguage')} value={languages.find((l) => l.value === settings.language)?.label} onPress={() => setSheet('language')} />
+      </ListGroup>
 
       <Section>{tr('learning')}</Section>
-      <Card>
-        {stepper(tr('newPerDay'), 'newPerDay', 5, 0, 100)}
-        {stepper(tr('maxReviews'), 'maxReviews', 10, 10, 500)}
-        <Text style={[styles.label, { color: t.text }]}>{tr('retention')}</Text>
-        <View style={styles.chips}>
-          {[0.8, 0.85, 0.9, 0.95].map((r) => (
-            <Chip key={r} label={`${Math.round(r * 100)}%`} active={settings.retention === r} onPress={() => update('retention', r)} />
-          ))}
-        </View>
-        <Body dim>{tr('retentionHint')}</Body>
-      </Card>
-      <Card>
-        <Text style={[styles.label, { color: t.text }]}>{tr('practiceHow')}</Text>
-        <SegmentedControl
-          value={settings.directions}
-          onChange={(v) => update('directions', v)}
-          options={[
-            { value: 'both', label: tr('dirBothShort') },
-            { value: 'ko_ru', label: tr('dirKoRu') },
-            { value: 'ru_ko', label: tr('dirRuKo') },
-          ]}
-        />
-        <Body dim>{tr(settings.directions === 'both' ? 'dirBothHint' : settings.directions === 'ko_ru' ? 'dirKoRuHint' : 'dirRuKoHint')}</Body>
-      </Card>
-      <Card>
-        {toggle(tr('showRomanization'), 'showRomanization', tr('showRomanizationHint'))}
-        {toggle(tr('strictSpacing'), 'strictSpacing')}
-        {toggle(tr('autoSpeak'), 'autoSpeak')}
-      </Card>
+      <ListGroup>
+        <SettingsRow label={tr('newPerDay')} value={String(settings.newPerDay)} onPress={() => setSheet('newPerDay')} />
+        <SettingsRow label={tr('maxReviews')} value={String(settings.maxReviews)} onPress={() => setSheet('maxReviews')} />
+        <SettingsRow label={tr('practiceHow')} value={directions.find((d) => d.value === settings.directions)?.label} onPress={() => setSheet('directions')} />
+        <SettingsRow label={tr('autoSpeak')} toggle={settings.autoSpeak} onToggle={(v) => update('autoSpeak', v)} />
+        <SettingsRow label={tr('showRomanization')} hint={tr('showRomanizationHint')} toggle={settings.showRomanization} onToggle={(v) => update('showRomanization', v)} />
+        <SettingsRow label={tr('strictSpacing')} toggle={settings.strictSpacing} onToggle={(v) => update('strictSpacing', v)} />
+        <SettingsRow label={tr('settingsScheduler')} value={`${Math.round(settings.retention * 100)}%`} hint={tr('settingsSchedulerHint')} onPress={() => router.push('/settings-learning')} />
+      </ListGroup>
+
+      <Section>{tr('settingsVoiceSection')}</Section>
+      <ListGroup>
+        <SettingsRow label={tr('voiceTitle')} value={settings.ttsEngine === 'system' ? tr('voiceEngineSystemShort') : tr('voiceEngineAutoShort')} hint={tr('settingsVoiceHint')} onPress={() => router.push('/settings-voice')} />
+      </ListGroup>
+
+      <Section>{tr('data')}</Section>
+      <ListGroup>
+        <ListRow icon="save" title={tr('backup')} subtitle={tr('backupHint')} onPress={backup} />
+        <ListRow icon="rotate-ccw" title={tr('restore')} subtitle={tr('restoreHint')} onPress={restore} />
+      </ListGroup>
+      <Body dim>{tr('dataNote')}</Body>
 
       {InkCanvas ? (
         <>
-          <Section>{tr('inkLabEntry')}</Section>
-          <Card>
-            <Body dim>{tr('inkLabEntryHint')}</Body>
-            <Btn icon="pen-tool" title={tr('inkLabOpen')} onPress={() => router.push('/ink-lab')} />
-          </Card>
+          <Section>{tr('settingsExperimental')}</Section>
+          <ListGroup>
+            <ListRow icon="pen-tool" title={tr('inkLabEntry')} subtitle={tr('inkLabEntryHint')} onPress={() => router.push('/ink-lab')} />
+          </ListGroup>
         </>
       ) : null}
 
-      <Section>{tr('voiceTitle')}</Section>
-      <VoiceSettings settings={settings} update={update} />
-
-      <Section>{tr('data')}</Section>
-      <Card>
-        <Btn kind="soft" icon="save" title={tr('backup')} onPress={backup} />
-        <Body dim>{tr('backupHint')}</Body>
-        <Btn kind="soft" icon="rotate-ccw" title={tr('restore')} onPress={restore} />
-        <Body dim>{tr('restoreHint')}</Body>
-      </Card>
-      <Body dim>{tr('dataNote')}</Body>
-
       <Section>{tr('about')}</Section>
       <Body dim>{tr('aboutText')}</Body>
+      <ListGroup>
+        <ListRow icon="award" title={tr('licensesTitle')} onPress={() => router.push('/licenses')} />
+      </ListGroup>
+
+      <ChoiceSheet visible={sheet === 'language'} title={tr('settingsLanguage')} value={settings.language} choices={languages} onPick={(v) => update('language', v)} onClose={close} />
+      <ChoiceSheet visible={sheet === 'directions'} title={tr('practiceHow')} value={settings.directions} choices={directions} onPick={(v) => update('directions', v)} onClose={close} />
+      <NumberSheet visible={sheet === 'newPerDay'} title={tr('newPerDay')} hint={tr('newPerDayHint')} value={settings.newPerDay} step={5} min={0} max={100} quick={[5, 10, 15, 20, 30]} onChange={(v) => update('newPerDay', v)} onClose={close} />
+      <NumberSheet visible={sheet === 'maxReviews'} title={tr('maxReviews')} hint={tr('maxReviewsHint')} value={settings.maxReviews} step={10} min={10} max={500} quick={[50, 100, 150, 200]} onChange={(v) => update('maxReviews', v)} onClose={close} />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  between: { justifyContent: 'space-between', minHeight: 44 },
-  label: { fontSize: 16, flex: 1 },
-  value: { fontSize: 17, fontWeight: '700', minWidth: 36, textAlign: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-});

@@ -895,6 +895,8 @@ export interface Overview {
   newWords: number;
   learningWords: number;
   stableWords: number;
+  /** Review cards: one per word and direction that has been introduced. */
+  totalCards: number;
   /** Due FSRS cards in active dictionaries. */
   dueNow: number;
   /** Answers today, every kind of question. */
@@ -923,6 +925,7 @@ export async function getOverview(db: Db, now: number): Promise<Overview> {
      WHERE c.due <= ? AND d.is_archived = 0 AND d.is_paused = 0`,
     [now],
   );
+  const cards = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM review_cards', []);
   const day = await db.getFirstAsync<{ n: number; ms: number }>('SELECT COUNT(*) AS n, COALESCE(SUM(duration_ms), 0) AS ms FROM practice_attempts WHERE created_at >= ?', [today]);
   const all = await db.getFirstAsync<{ n: number; ms: number }>('SELECT COUNT(*) AS n, COALESCE(SUM(duration_ms), 0) AS ms FROM practice_attempts', []);
   const total = words?.total ?? 0;
@@ -933,6 +936,7 @@ export async function getOverview(db: Db, now: number): Promise<Overview> {
     newWords: fresh,
     learningWords: total - fresh - stable,
     stableWords: stable,
+    totalCards: cards?.n ?? 0,
     dueNow: due?.n ?? 0,
     answersToday: day?.n ?? 0,
     newToday: await introducedToday(db, now),
@@ -1033,6 +1037,7 @@ export async function getAccuracy(db: Db, opts: { sessionKind?: SessionKind } = 
 
 export interface HardWord {
   id: string;
+  dictionaryId: string;
   korean: string;
   meaning: string | null;
   mistakes: number;
@@ -1042,7 +1047,7 @@ export interface HardWord {
 /** Words with the most wrong answers, across every kind of question. */
 export async function getHardestWords(db: Db, limit: number): Promise<HardWord[]> {
   return db.getAllAsync<HardWord>(
-    `SELECT e.id, e.korean, (SELECT text FROM entry_meanings WHERE entry_id = e.id ORDER BY position LIMIT 1) AS meaning,
+    `SELECT e.id, e.dictionary_id AS dictionaryId, e.korean, (SELECT text FROM entry_meanings WHERE entry_id = e.id ORDER BY position LIMIT 1) AS meaning,
        SUM(1 - p.is_correct) AS mistakes, COUNT(*) AS answers
      FROM practice_attempts p JOIN entries e ON e.id = p.entry_id
      GROUP BY e.id HAVING mistakes > 0 ORDER BY mistakes DESC, answers DESC LIMIT ?`,
