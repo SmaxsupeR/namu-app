@@ -16,7 +16,7 @@ import { ListGroup, ListRow } from '../ui/rows';
 import { useConfirm } from '../ui/sheets';
 import { StudyShell } from '../ui/StudyShell';
 import { useInterval, useT } from '../ui/i18n';
-import { fonts, keepWords, radius, size, space, type as typeScale, useTheme } from '../ui/theme';
+import { fonts, keepWords, kw, radius, size, space, type as typeScale, useTheme } from '../ui/theme';
 
 /** What the learner sees after answering, before tapping "Next". */
 interface Feedback {
@@ -407,7 +407,7 @@ export default function Study() {
   const divider = <View style={[styles.divider, { backgroundColor: t.divider }]} />;
   const example = e.example ? (
     <View style={styles.centered}>
-      <Text style={[typeScale.koreanSentence, keepWords, styles.center]}>{e.example}</Text>
+      <Text style={[typeScale.koreanSentence, keepWords, styles.center]}>{kw(e.example)}</Text>
       {e.exampleTranslation ? <Text style={[typeScale.body, styles.center, { color: t.textDim }]}>{e.exampleTranslation}</Text> : null}
       <View style={styles.audio}>
         <ListenButtons

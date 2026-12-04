@@ -16,7 +16,7 @@ import { Body, Icon, IconBtn, SearchField, Section, SegmentedControl } from './c
 import { ListGroup, ListRow } from './rows';
 import { useInterval, useT } from './i18n';
 import { useLoad } from './useLoad';
-import { koreanFont, size, space, type as typeScale, useTheme } from './theme';
+import { keepWords, koreanFont, kw, size, space, type as typeScale, useTheme } from './theme';
 
 const DRILLABLE = TOPICS.filter(isDrillable).map((x) => x.id);
 
@@ -156,7 +156,7 @@ export function ConjugationTable({ c, only }: { c: Conjugation; only?: FormId[] 
                 accessibilityRole={topic ? 'link' : undefined}
                 accessibilityLabel={`${FORM_LABEL[f.id]}: ${f.text}`}
                 android_ripple={{ color: t.ripple }}>
-                <Text style={[typeScale.caption, { color: t.textDim }]}>{FORM_LABEL[f.id]}</Text>
+                <Text style={[typeScale.caption, keepWords, { color: t.textDim }]}>{kw(FORM_LABEL[f.id])}</Text>
                 <Text style={[typeScale.korean, { color: t.text }]}>{f.text}</Text>
                 {f.note ? <Text style={[typeScale.caption, { color: t.info }]}>{tr('honorificNote', { form: f.note })}</Text> : null}
               </Pressable>

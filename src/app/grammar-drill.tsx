@@ -18,7 +18,7 @@ import { Body, Btn, EmptyState, Field, Icon, IconBtn, LoadingState, Row, type In
 import { ListGroup, ListRow } from '../ui/rows';
 import { StudyShell } from '../ui/StudyShell';
 import { useInterval, useT } from '../ui/i18n';
-import { fonts, keepWords, koreanFont, radius, space, type as typeScale, useTheme } from '../ui/theme';
+import { fonts, keepWords, koreanFont, kw, radius, space, type as typeScale, useTheme } from '../ui/theme';
 
 type Task = DrillTask & { topic: GrammarTopic };
 
@@ -236,7 +236,7 @@ export default function GrammarDrill() {
           <View style={styles.centered}>
             {task.base === '___' ? null : (
               <Text style={[styles.sentence, keepWords, { color: t.text }]} accessibilityLabel={task.base.replace('___', '…')}>
-                {result === null ? task.base.replace('___', '____') : spoken}
+                {kw(result === null ? task.base.replace('___', '____') : spoken)}
               </Text>
             )}
             <Text style={[task.base === '___' ? typeScale.title : typeScale.body, styles.center, { color: task.base === '___' ? t.text : t.textDim }]}>{task.ru}</Text>
@@ -255,7 +255,7 @@ export default function GrammarDrill() {
                 accessibilityLabel={reveal ? `${label}. ${isRight ? tr('rightAnswer') : tr('yourAnswer')}` : label}
                 android_ripple={{ color: t.surfaceAlt }}
                 style={[styles.option, { borderColor: color, backgroundColor: reveal ? (isRight ? t.primarySoft : t.dangerSoft) : t.surface }]}>
-                <Text style={[o === '' ? typeScale.body : typeScale.koreanOption, keepWords, styles.flex, o === '' ? { color: t.textDim } : null]}>{label}</Text>
+                <Text style={[o === '' ? typeScale.body : typeScale.koreanOption, keepWords, styles.flex, o === '' ? { color: t.textDim } : null]}>{kw(label)}</Text>
                 {reveal ? <Icon name={isRight ? 'check-circle' : 'x-circle'} color={color} /> : null}
               </Pressable>
             );

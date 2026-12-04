@@ -22,7 +22,7 @@ import { useT, type StringKey } from '../../ui/i18n';
 import { KoreanHero } from '../../ui/KoreanHero';
 import { ListGroup, ListRow } from '../../ui/rows';
 import { BottomSheet } from '../../ui/sheets';
-import { koreanFont, space, type as typeScale, useTheme } from '../../ui/theme';
+import { keepWords, koreanFont, kw, space, type as typeScale, useTheme } from '../../ui/theme';
 
 const RELATION_LABEL: Record<string, StringKey> = {
   synonym: 'relSynonym',
@@ -126,9 +126,9 @@ export default function WordScreen() {
     <View key={i} style={styles.example}>
       <View style={styles.flex}>
         {e.lines.map((line, j) => (
-          <Text key={j} style={[styles.exampleText, { color: t.text }]}>
+          <Text key={j} style={[styles.exampleText, keepWords, { color: t.text }]}>
             {e.kind === 2 ? <Text style={[styles.exampleText, { color: t.textDim }]}>{j % 2 === 0 ? 'A: ' : 'B: '}</Text> : null}
-            {line}
+            {kw(line)}
           </Text>
         ))}
       </View>
@@ -185,7 +185,7 @@ export default function WordScreen() {
                 <Text style={[styles.ru, { color: t.text }]}>{s.ru}</Text>
               </View>
               {s.ruDef ? <Text style={[typeScale.body, { color: t.text }]}>{s.ruDef}</Text> : null}
-              {s.koDef ? <Text style={[typeScale.secondary, { color: t.textDim, fontFamily: koreanFont }]}>{s.koDef}</Text> : null}
+              {s.koDef ? <Text style={[typeScale.secondary, keepWords, { color: t.textDim, fontFamily: koreanFont }]}>{kw(s.koDef)}</Text> : null}
               {word.patterns.get(s.id) ? <Text style={[typeScale.secondary, { color: t.info, fontFamily: koreanFont }]}>{word.patterns.get(s.id)}</Text> : null}
               {shown.map(example)}
               {examples.length > SHOWN_EXAMPLES ? (

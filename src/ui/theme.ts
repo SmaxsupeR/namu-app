@@ -1,6 +1,7 @@
 // Namu design tokens ("Calm Learning", DESIGN.md). Screens take colors, type and sizes from
 // here only. Color pairs used for text were checked for WCAG AA (4.5:1) in both themes.
 import { Platform, useColorScheme } from 'react-native';
+import { koreanWrap } from './koreanWrap';
 
 const light = {
   /** Screen background. */
@@ -134,6 +135,9 @@ export const type = {
  * otherwise break between any two syllables). Not for a single word: it would not wrap at all.
  */
 export const keepWords = (Platform.OS === 'web' ? { wordBreak: 'keep-all' } : {}) as object;
+
+/** The same rule for Android, applied to the text itself (see koreanWrap.ts). Use together with keepWords. */
+export const kw = (text: string): string => koreanWrap(text, Platform.OS);
 
 
 /** Text style for a family chosen by weight (screens may still say fontWeight: '600'). */

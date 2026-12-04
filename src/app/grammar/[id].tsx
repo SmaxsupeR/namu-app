@@ -14,7 +14,7 @@ import { Btn, Empty, IconBtn, Screen, Section } from '../../ui/components';
 import { useT } from '../../ui/i18n';
 import { GrammarStatus, useGrammarReview } from '../../ui/grammarUi';
 import { ListGroup, ListRow } from '../../ui/rows';
-import { keepWords, koreanFont, space, type as typeScale, useTheme } from '../../ui/theme';
+import { keepWords, koreanFont, kw, space, type as typeScale, useTheme } from '../../ui/theme';
 
 export default function GrammarTopicScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -43,16 +43,16 @@ export default function GrammarTopicScreen() {
 
       <View style={styles.head}>
         <Text style={[styles.pattern, { color: t.primary }]} accessibilityRole="header">
-          {topic.pattern}
+          {kw(topic.pattern)}
         </Text>
-        <Text variant="section">{topic.title}</Text>
-        <Text style={[typeScale.body, keepWords, { color: t.textDim }]}>{topic.summary}</Text>
+        <Text variant="section" style={keepWords}>{kw(topic.title)}</Text>
+        <Text style={[typeScale.body, keepWords, { color: t.textDim }]}>{kw(topic.summary)}</Text>
         {isDrillable(topic) && review ? <GrammarStatus card={review.cards.get(topic.id)} /> : null}
       </View>
 
       {topic.body.map((p, i) => (
         <Text key={i} style={[typeScale.body, keepWords]}>
-          {p}
+          {kw(p)}
         </Text>
       ))}
 
@@ -62,7 +62,7 @@ export default function GrammarTopicScreen() {
           <View style={[styles.box, { backgroundColor: t.surface, borderColor: t.divider }]}>
             {topic.rules.map((r, i) => (
               <Text key={i} style={[typeScale.body, keepWords]}>
-                • {r}
+                • {kw(r)}
               </Text>
             ))}
           </View>
@@ -89,7 +89,7 @@ export default function GrammarTopicScreen() {
         {topic.examples.map((e, i) => (
           <View key={i} style={styles.example}>
             <View style={styles.flex}>
-              <Text style={[styles.ko, keepWords, { color: t.text }]}>{e.ko}</Text>
+              <Text style={[styles.ko, keepWords, { color: t.text }]}>{kw(e.ko)}</Text>
               <Text style={[typeScale.secondary, { color: t.textDim }]}>{e.ru}</Text>
             </View>
             <IconBtn name="volume-2" label={`${tr('listen')}: ${e.ko}`} color={t.primary} onPress={() => speakKorean(e.ko)} />
@@ -103,7 +103,7 @@ export default function GrammarTopicScreen() {
           <View style={[styles.box, { backgroundColor: t.warnSoft, borderColor: t.warnSoft }]}>
             {topic.mistakes.map((m, i) => (
               <Text key={i} style={[typeScale.body, keepWords]}>
-                • {m}
+                • {kw(m)}
               </Text>
             ))}
           </View>
