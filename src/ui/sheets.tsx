@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Row, type IconName } from './components';
+import { useT } from './i18n';
 import { ListGroup, ListRow } from './rows';
 import { Text } from './Text';
 import { radius, space, type as typeScale, useTheme } from './theme';
@@ -24,12 +25,13 @@ export function useReducedMotion(): boolean {
 /** A sheet from the bottom edge. Closes on the scrim, Android back, or `onClose`. */
 export function BottomSheet({ visible, onClose, title, children, footer }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode }) {
   const t = useTheme();
+  const tr = useT();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   return (
     <Modal visible={visible} transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.fill}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="×" />
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim }]} onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('close')} />
         <View style={[styles.sheet, { backgroundColor: t.bg, paddingBottom: insets.bottom + space.md }]} accessibilityViewIsModal>
           <View style={[styles.handle, { backgroundColor: t.border }]} />
           {title ? (

@@ -252,7 +252,7 @@ export default function GrammarDrill() {
                 onPress={() => check(o)}
                 disabled={result !== null}
                 accessibilityRole="button"
-                accessibilityLabel={label}
+                accessibilityLabel={reveal ? `${label}. ${isRight ? tr('rightAnswer') : tr('yourAnswer')}` : label}
                 android_ripple={{ color: t.surfaceAlt }}
                 style={[styles.option, { borderColor: color, backgroundColor: reveal ? (isRight ? t.primarySoft : t.dangerSoft) : t.surface }]}>
                 <Text style={[o === '' ? typeScale.body : typeScale.koreanOption, keepWords, styles.flex, o === '' ? { color: t.textDim } : null]}>{label}</Text>

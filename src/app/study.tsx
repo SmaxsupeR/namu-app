@@ -504,7 +504,8 @@ export default function Study() {
                 onPress={() => choose(o)}
                 disabled={!!feedback || busy}
                 accessibilityRole="button"
-                accessibilityLabel={o}
+                // After the answer TalkBack hears which option was right and which one was picked, not only the colours.
+                accessibilityLabel={reveal ? `${o}. ${isRight(o) ? tr('rightAnswer') : tr('yourAnswer')}` : o}
                 android_ripple={{ color: t.surfaceAlt }}
                 style={[styles.option, { borderColor: color, backgroundColor: reveal ? (isRight(o) ? t.primarySoft : t.dangerSoft) : t.surface }]}>
                 <Text style={[side === 'ko_ru' ? styles.optionText : typeScale.koreanOption, styles.flex]}>{o}</Text>

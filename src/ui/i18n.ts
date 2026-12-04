@@ -139,6 +139,7 @@ const ru = {
   deleteDictionaryTitle: 'Удалить словарь?',
   deleteDictionaryText: 'Словарь «{name}» и все его слова будут удалены. Это нельзя отменить.',
   cancel: 'Отмена',
+  close: 'Закрыть',
   save: 'Сохранить',
   create: 'Создать',
 
@@ -789,6 +790,7 @@ const en: Strings = {
   deleteDictionaryTitle: 'Delete dictionary?',
   deleteDictionaryText: '"{name}" and all its words will be deleted. This cannot be undone.',
   cancel: 'Cancel',
+  close: 'Close',
   save: 'Save',
   create: 'Create',
 

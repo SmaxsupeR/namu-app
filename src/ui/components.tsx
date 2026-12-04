@@ -5,15 +5,20 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { ComponentProps, ComponentRef, ReactNode, Ref } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useT } from './i18n';
 import { Text } from './Text';
 import { fonts, radius, size, space, type as typeScale, useTheme } from './theme';
 
 export type InputRef = ComponentRef<typeof TextInput>;
 export type IconName = ComponentProps<typeof Feather>['name'];
 
+/** Props that hide a purely visual element (an icon glyph) from TalkBack. */
+export const decorative = { accessible: false, importantForAccessibility: 'no' } as const;
+
+/** A decorative icon: TalkBack skips it (the control or text next to it carries the meaning). */
 export function Icon({ name, size: s = size.icon, color }: { name: IconName; size?: number; color?: string }) {
   const t = useTheme();
-  return <Feather name={name} size={s} color={color ?? t.text} />;
+  return <Feather name={name} size={s} color={color ?? t.text} {...decorative} />;
 }
 
 /** A screen: background, side insets, scrolling, keyboard avoidance and an optional pinned footer (the main action). */
@@ -178,9 +183,10 @@ export function SearchField({
   ref?: Ref<InputRef>;
 }) {
   const t = useTheme();
+  const tr = useT();
   return (
     <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }]}>
-      <Feather name="search" size={size.iconSmall} color={t.textDim} />
+      <Feather name="search" size={size.iconSmall} color={t.textDim} {...decorative} />
       <TextInput
         ref={ref}
         value={value}
@@ -194,11 +200,11 @@ export function SearchField({
         returnKeyType="search"
         style={[styles.searchInput, { color: t.text }]}
       />
-      {value !== '' ? <IconBtn name="x" label="×" color={t.textDim} size={18} onPress={() => onChangeText('')} /> : null}
-      {value === '' && onPaste ? <IconBtn name="clipboard" label="Paste" color={t.textDim} size={18} onPress={onPaste} /> : null}
+      {value !== '' ? <IconBtn name="x" label={tr('clear')} color={t.textDim} size={18} onPress={() => onChangeText('')} /> : null}
+      {value === '' && onPaste ? <IconBtn name="clipboard" label={tr('paste')} color={t.textDim} size={18} onPress={onPaste} /> : null}
       {onFilter ? (
         <View>
-          <IconBtn name="sliders" label={filterLabel ?? 'Filters'} color={filtersActive ? t.primary : t.textDim} size={20} onPress={onFilter} />
+          <IconBtn name="sliders" label={filterLabel ?? tr('filtersTitle')} color={filtersActive ? t.primary : t.textDim} size={20} onPress={onFilter} />
           {filtersActive ? <View style={[styles.dot, { backgroundColor: t.primary }]} /> : null}
         </View>
       ) : null}
@@ -295,7 +301,7 @@ export function Empty({ icon, title, text, action }: { icon: IconName; title: st
   const t = useTheme();
   return (
     <View style={styles.empty}>
-      <Feather name={icon} size={36} color={t.primary} />
+      <Feather name={icon} size={36} color={t.primary} {...decorative} />
       <Text variant="section" style={styles.centerText}>
         {title}
       </Text>
@@ -322,7 +328,7 @@ export function ErrorState({ title, text, retryLabel, onRetry }: { title: string
   const t = useTheme();
   return (
     <View style={styles.empty} accessibilityLiveRegion="polite">
-      <Feather name="alert-circle" size={32} color={t.danger} />
+      <Feather name="alert-circle" size={32} color={t.danger} {...decorative} />
       <Text variant="section" style={styles.centerText}>
         {title}
       </Text>
