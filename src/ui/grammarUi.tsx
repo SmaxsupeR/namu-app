@@ -6,6 +6,7 @@ import { Text } from './Text';
 import { getDictionary } from '../dict';
 import { conjugate, type Conjugation, type FormId, type WordKind } from '../grammar/conjugate';
 import { FORM_LABEL, FORM_TOPIC, IRREGULAR_LABEL } from '../grammar/labels';
+import { isDrillable } from '../grammar/drill';
 import { kindOf } from '../grammar/lookupKind';
 import { GROUPS, TOPICS, type GrammarTopic } from '../grammar/topics';
 import { dueGrammarTopics, getGrammarCards, type GrammarCard } from '../db/grammar';
@@ -16,7 +17,7 @@ import { useInterval, useT } from './i18n';
 import { useLoad } from './useLoad';
 import { koreanFont, size, space, type as typeScale, useTheme } from './theme';
 
-const DRILLABLE = TOPICS.filter((x) => x.drill).map((x) => x.id);
+const DRILLABLE = TOPICS.filter(isDrillable).map((x) => x.id);
 
 /** Grammar review state: cards by topic and the topics due now. */
 export function useGrammarReview(): { cards: Map<string, GrammarCard>; due: string[] } | undefined {

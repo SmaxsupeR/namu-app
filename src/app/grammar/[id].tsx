@@ -6,7 +6,7 @@ import { Stack } from 'expo-router/stack';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../../ui/Text';
 import { conjugate } from '../../grammar/conjugate';
-import { DRILL_WORDS } from '../../grammar/drill';
+import { DRILL_WORDS, isDrillable } from '../../grammar/drill';
 import { FORM_LABEL } from '../../grammar/labels';
 import { topicById } from '../../grammar/topics';
 import { speakKorean } from '../../services/speech';
@@ -38,7 +38,7 @@ export default function GrammarTopicScreen() {
   const related = (topic.related ?? []).map(topicById).filter((x) => x !== undefined);
 
   return (
-    <Screen footer={drill ? <Btn icon="edit-3" title={tr('grammarPractice')} onPress={() => router.push(`/grammar-drill?id=${topic.id}`)} /> : undefined}>
+    <Screen footer={isDrillable(topic) ? <Btn icon="edit-3" title={tr('grammarPractice')} onPress={() => router.push(`/grammar-drill?id=${topic.id}`)} /> : undefined}>
       <Stack.Screen options={{ title: tr('sectionGrammar') }} />
 
       <View style={styles.head}>
@@ -47,7 +47,7 @@ export default function GrammarTopicScreen() {
         </Text>
         <Text variant="section">{topic.title}</Text>
         <Text style={[typeScale.body, keepWords, { color: t.textDim }]}>{topic.summary}</Text>
-        {drill && review ? <GrammarStatus card={review.cards.get(topic.id)} /> : null}
+        {isDrillable(topic) && review ? <GrammarStatus card={review.cards.get(topic.id)} /> : null}
       </View>
 
       {topic.body.map((p, i) => (

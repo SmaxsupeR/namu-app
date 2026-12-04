@@ -4,13 +4,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/Text';
 import { KoreanHero } from '../ui/KoreanHero';
 import { REVIEW_TASKS_PER_TOPIC, REVIEW_TOPICS_PER_SESSION } from '../core/grammarReview';
 import { getDb } from '../db';
 import { dueGrammarTopics, getGrammarCards, recordGrammarDrill, type GrammarCard } from '../db/grammar';
-import { checkDrill, makeDrill, type DrillTask } from '../grammar/drill';
+import { checkDrill, isDrillable, makeDrill, type DrillTask } from '../grammar/drill';
 import { topicById, TOPICS, type GrammarTopic } from '../grammar/topics';
 import { speakKorean } from '../services/speech';
 import { useApp } from '../state/store';
@@ -18,12 +18,12 @@ import { Body, Btn, EmptyState, Field, Icon, IconBtn, LoadingState, Row, type In
 import { ListGroup, ListRow } from '../ui/rows';
 import { StudyShell } from '../ui/StudyShell';
 import { useInterval, useT } from '../ui/i18n';
-import { fonts, radius, space, type as typeScale, useTheme } from '../ui/theme';
+import { fonts, keepWords, koreanFont, radius, space, type as typeScale, useTheme } from '../ui/theme';
 
 type Task = DrillTask & { topic: GrammarTopic };
 
 /** Topics that have a drill, by id. */
-const DRILLABLE = TOPICS.filter((x) => x.drill).map((x) => x.id);
+const DRILLABLE = TOPICS.filter(isDrillable).map((x) => x.id);
 
 function shuffle<T>(a: T[]): T[] {
   const b = [...a];
@@ -131,23 +131,27 @@ export default function GrammarDrill() {
   const task = tasks[Math.min(i, tasks.length - 1)];
   const topic = task.topic;
 
-  const check = () => {
-    if (given.trim() === '' || result !== null) return;
-    const ok = checkDrill(task, given);
+  const sentence = !!task.options;
+  const spoken = task.full ?? task.answer;
+  const check = (picked?: string) => {
+    const answer = picked ?? given;
+    if ((!sentence && answer.trim() === '') || result !== null) return;
+    if (picked !== undefined) setGiven(picked);
+    const ok = sentence ? answer === task.answer : checkDrill(task, answer);
     setResult(ok);
     if (ok) setRight((n) => n + 1);
-    else setMissed((m) => [...m, `${task.base} → ${task.answer}`]);
+    else setMissed((m) => [...m, sentence ? spoken : `${task.base} → ${task.answer}`]);
     setTally((all) => {
       const x = all[topic.id] ?? { correct: 0, total: 0, wrong: [], right: [] };
       return { ...all, [topic.id]: { correct: x.correct + (ok ? 1 : 0), total: x.total + 1, wrong: ok ? x.wrong : [...x.wrong, task.base], right: ok ? [...x.right, task.base] : x.right } };
     });
-    speakKorean(task.answer);
+    speakKorean(spoken);
   };
   const next = () => {
     setI((n) => n + 1);
     setGiven('');
     setResult(null);
-    setTimeout(() => input.current?.focus(), 50);
+    if (!tasks[i + 1]?.options) setTimeout(() => input.current?.focus(), 50);
   };
   const again = () => {
     setRound((r) => r + 1);
@@ -219,12 +223,45 @@ export default function GrammarDrill() {
       badge={isReview ? topic.title : title}
       footer={
         result === null ? (
-          <Btn title={tr('check')} icon="check" disabled={given.trim() === ''} onPress={check} />
+          sentence ? null : <Btn title={tr('check')} icon="check" disabled={given.trim() === ''} onPress={() => check()} />
         ) : (
           <Btn title={i + 1 < tasks.length ? tr('next') : tr('grammarFinish')} icon="arrow-right" onPress={next} />
         )
       }>
       {hideHeader}
+      {sentence ? (
+        <>
+          <Text style={[typeScale.caption, styles.center, { color: t.textDim }]}>{tr(task.base === '___' ? 'grammarChooseSentence' : 'grammarChoose')}</Text>
+          <View style={styles.centered}>
+            {task.base === '___' ? null : (
+              <Text style={[styles.sentence, keepWords, { color: t.text }]} accessibilityLabel={task.base.replace('___', '…')}>
+                {result === null ? task.base.replace('___', '____') : spoken}
+              </Text>
+            )}
+            <Text style={[task.base === '___' ? typeScale.title : typeScale.body, styles.center, { color: task.base === '___' ? t.text : t.textDim }]}>{task.ru}</Text>
+          </View>
+          {task.options!.map((o) => {
+            const isRight = o === task.answer;
+            const reveal = result !== null && (isRight || o === given);
+            const color = reveal ? (isRight ? t.primary : t.danger) : t.border;
+            const label = o === '' ? tr('grammarNoParticle') : o;
+            return (
+              <Pressable
+                key={o || '-'}
+                onPress={() => check(o)}
+                disabled={result !== null}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                android_ripple={{ color: t.surfaceAlt }}
+                style={[styles.option, { borderColor: color, backgroundColor: reveal ? (isRight ? t.primarySoft : t.dangerSoft) : t.surface }]}>
+                <Text style={[o === '' ? typeScale.body : typeScale.koreanOption, keepWords, styles.flex, o === '' ? { color: t.textDim } : null]}>{label}</Text>
+                {reveal ? <Icon name={isRight ? 'check-circle' : 'x-circle'} color={color} /> : null}
+              </Pressable>
+            );
+          })}
+        </>
+      ) : (
+        <>
       <View style={styles.centered}>
         <KoreanHero text={task.base} />
         <Text style={[typeScale.body, styles.center, { color: t.textDim }]}>{task.ru}</Text>
@@ -239,11 +276,13 @@ export default function GrammarDrill() {
         autoCorrect={false}
         autoCapitalize="none"
         placeholder={tr('grammarAnswer')}
-        onSubmitEditing={result === null ? check : next}
+        onSubmitEditing={result === null ? () => check() : next}
         submitBehavior="submit"
         style={[styles.input, given ? null : styles.inputEmpty]}
         accessibilityLabel={tr('grammarAnswer')}
       />
+        </>
+      )}
       {result !== null ? (
         <View style={[styles.outcome, { backgroundColor: result ? t.successSoft : t.dangerSoft }]}>
           <Row>
@@ -252,11 +291,11 @@ export default function GrammarDrill() {
               <Text style={[styles.h, { color: result ? t.success : t.danger }]} accessibilityLiveRegion="polite">
                 {result ? tr('correct') : tr('grammarWrong')}
               </Text>
-              <Text style={typeScale.koreanOption}>{task.answer}</Text>
+              {sentence ? null : <Text style={typeScale.koreanOption}>{task.answer}</Text>}
             </View>
-            <IconBtn name="volume-2" label={tr('listen')} color={t.primary} onPress={() => speakKorean(task.answer)} />
+            <IconBtn name="volume-2" label={tr('listen')} color={t.primary} onPress={() => speakKorean(spoken)} />
           </Row>
-          {!result && topic.rules ? <Body dim>{topic.rules.join(' · ')}</Body> : null}
+          {task.why ? <Body dim>{task.why}</Body> : !result && topic.rules ? <Body dim>{topic.rules.join(' · ')}</Body> : null}
         </View>
       ) : null}
     </StudyShell>
@@ -272,4 +311,6 @@ const styles = StyleSheet.create({
   inputEmpty: { fontSize: 18, fontFamily: fonts.regular },
   h: { fontSize: 16, fontWeight: '700' },
   outcome: { borderRadius: radius.lg, padding: space.lg, gap: space.sm },
+  sentence: { fontFamily: koreanFont, fontSize: 24, lineHeight: 36, fontWeight: '500', textAlign: 'center' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.md, borderWidth: 1.5, overflow: 'hidden' },
 });

@@ -1,5 +1,6 @@
 // Grammar drills: "가다 + -아요/어요 → ?", answers built and checked by the conjugator.
 import { conjugate, form, withParticle, type FormId, type ParticleId, type WordKind } from './conjugate';
+import { filled, practiceFor } from './practice';
 import type { GrammarTopic } from './topics';
 
 export interface DrillWord {
@@ -80,9 +81,14 @@ export interface DrillTask {
   /** The word to change, e.g. 가다 or 책. */
   base: string;
   ru: string;
-  /** What to attach, e.g. "-아요/어요". */
+  /** What to attach, e.g. "-아요/어요". Empty for a sentence exercise. */
   target: string;
   answer: string;
+  /** Sentence exercise: the choices (answer among them); `base` is the sentence with a ___ gap. */
+  options?: string[];
+  /** Sentence exercise: the whole sentence with the answer in place. */
+  full?: string;
+  why?: string;
 }
 
 const VERB_ONLY: FormId[] = ['request', 'letsFormal', 'want', 'can', 'progressive', 'modPast', 'afterDoing', 'intend', 'wantTo', 'endUp', 'decide', 'finish'];
@@ -103,10 +109,33 @@ function preferring<T extends { word: string }>(items: T[], first: readonly stri
   return [...head, ...shuffled(items.filter((x) => !head.includes(x)), random)];
 }
 
-/** Tasks for a topic (none if it has no drill). Words in `first` are asked first. */
+/** Does the topic have any exercise (typing forms or sentences)? */
+export function isDrillable(topic: GrammarTopic): boolean {
+  return !!topic.drill || practiceFor(topic.id).length > 0;
+}
+
+/** Share of sentence exercises in a topic that also has typing drills. */
+const SENTENCE_SHARE = 0.3;
+
+/**
+ * Tasks for a topic (none if it has no exercises): typing drills, sentence
+ * exercises or a mix. Words or sentences in `first` (missed last time) come first.
+ */
 export function makeDrill(topic: GrammarTopic, count = 10, random: () => number = Math.random, first: readonly string[] = []): DrillTask[] {
+  const items = practiceFor(topic.id).map((x) => ({ word: x.ko, x }));
+  const sentences = topic.drill ? Math.min(items.length, Math.max(1, Math.round(count * SENTENCE_SHARE))) : Math.min(items.length, count);
+  const choice: DrillTask[] = preferring(items, first, random)
+    .slice(0, sentences)
+    .map(({ x }) => ({ base: x.ko, ru: x.ru, target: '', answer: x.answer, options: shuffled([x.answer, ...x.wrong], random), full: filled(x, x.answer), ...(x.why ? { why: x.why } : {}) }));
+  const typed = typingDrill(topic, count - choice.length, random, first);
+  // Missed ones first, the rest mixed.
+  const all = shuffled([...typed, ...choice], random);
+  return [...all.filter((x) => first.includes(x.base)), ...all.filter((x) => !first.includes(x.base))];
+}
+
+function typingDrill(topic: GrammarTopic, count: number, random: () => number, first: readonly string[]): DrillTask[] {
   const d = topic.drill;
-  if (!d) return [];
+  if (!d || count <= 0) return [];
   if (d.kind === 'particle') {
     return preferring(DRILL_NOUNS, first, random)
       .slice(0, count)
