@@ -91,7 +91,7 @@ export interface DrillTask {
   why?: string;
 }
 
-const VERB_ONLY: FormId[] = ['request', 'letsFormal', 'want', 'can', 'progressive', 'modPast', 'afterDoing', 'intend', 'wantTo', 'endUp', 'decide', 'finish'];
+const VERB_ONLY: FormId[] = ['request', 'letsFormal', 'want', 'can', 'progressive', 'modPast', 'afterDoing', 'intend', 'wantTo', 'endUp', 'decide', 'finish', 'wantsThird', 'forYou', 'daga', 'jamaja', 'dongan', 'giwihae', 'ppeon'];
 const ADJECTIVE_ONLY: FormId[] = ['become'];
 
 function shuffled<T>(items: T[], random: () => number): T[] {

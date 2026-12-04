@@ -199,7 +199,21 @@ export type FormId =
   | 'concessive'
   | 'youKnow'
   | 'quote'
-  | 'finish';
+  | 'finish'
+  | 'wantsThird'
+  | 'forYou'
+  | 'enough'
+  | 'whether'
+  | 'daga'
+  | 'jamaja'
+  | 'dongan'
+  | 'giwihae'
+  | 'guess'
+  | 'deorago'
+  | 'tende'
+  | 'surok'
+  | 'pyeon'
+  | 'ppeon';
 
 export interface Form {
   id: FormId;
@@ -296,6 +310,24 @@ export function conjugate(word: string, kind: WordKind = 'verb', opts: Conjugate
   add('youKnow', `${stem}잖아요`);
   add('quote', `${plain}고 해요`);
   if (kind === 'verb') add('finish', `${inf} 버렸어요`);
+  if (kind === 'verb') {
+    add('wantsThird', `${stem}고 싶어해요`);
+    add('forYou', `${inf} 드릴게요`);
+  }
+  add('enough', euSyllable(stem, cls, '면 돼요'));
+  add('whether', `${verbLike ? consonantN(stem, cls, '는') : euFinal(stem, cls, F.n)}지`);
+  if (kind === 'verb') {
+    add('daga', `${stem}다가`);
+    add('jamaja', `${stem}자마자`);
+    add('dongan', `${consonantN(stem, cls, '는')} 동안`);
+    add('giwihae', `${stem}기 위해서`);
+  }
+  add('guess', verbLike ? consonantN(stem, cls, '나 봐요') : `${euFinal(stem, cls, F.n)}가 봐요`);
+  add('deorago', `${stem}더라고요`);
+  add('tende', `${euFinal(stem, cls, F.l)} 텐데`);
+  add('surok', `${euFinal(stem, cls, F.l)}수록`);
+  add('pyeon', `${verbLike ? consonantN(stem, cls, '는') : euFinal(stem, cls, F.n)} 편이에요`);
+  if (kind === 'verb') add('ppeon', `${euFinal(stem, cls, F.l)} 뻔했어요`);
   return { word: w, stem, kind, irregular: cls, forms };
 }
 
@@ -338,4 +370,4 @@ export function hasBatchim(word: string): boolean {
   return !!p && p.f !== F.none;
 }
 
-export const FORM_ORDER: FormId[] = ['dictionary', 'plain', 'polite', 'formal', 'pastPolite', 'pastFormal', 'future', 'negativeAn', 'negativeJi', 'request', 'letsFormal', 'want', 'can', 'progressive', 'and', 'so', 'if', 'because', 'but', 'modPresent', 'modPast', 'modFuture', 'honorificPast', 'when', 'afterDoing', 'intend', 'wantTo', 'suppose', 'seems', 'seemsFuture', 'endUp', 'become', 'decide', 'orConn', 'concessive', 'youKnow', 'quote', 'finish'];
+export const FORM_ORDER: FormId[] = ['dictionary', 'plain', 'polite', 'formal', 'pastPolite', 'pastFormal', 'future', 'negativeAn', 'negativeJi', 'request', 'letsFormal', 'want', 'can', 'progressive', 'and', 'so', 'if', 'because', 'but', 'modPresent', 'modPast', 'modFuture', 'honorificPast', 'when', 'afterDoing', 'intend', 'wantTo', 'suppose', 'seems', 'seemsFuture', 'endUp', 'become', 'decide', 'orConn', 'concessive', 'youKnow', 'quote', 'finish', 'wantsThird', 'forYou', 'enough', 'whether', 'daga', 'jamaja', 'dongan', 'giwihae', 'guess', 'deorago', 'tende', 'surok', 'pyeon', 'ppeon'];

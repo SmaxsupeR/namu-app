@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { getDictionary } from '../dict';
-import { conjugate, type Conjugation, type FormId, type WordKind } from '../grammar/conjugate';
+import { conjugate, FORM_ORDER, type Conjugation, type FormId, type WordKind } from '../grammar/conjugate';
 import { FORM_LABEL, FORM_TOPIC, IRREGULAR_LABEL } from '../grammar/labels';
 import { isDrillable } from '../grammar/drill';
 import { kindOf } from '../grammar/lookupKind';
@@ -121,12 +121,20 @@ function TopicRow({ topic, due, onPress }: { topic: GrammarTopic; due: boolean; 
   );
 }
 
+/** Forms shown before "More forms": everything up to the modifiers. */
+const BASIC_FORMS = new Set<FormId>(FORM_ORDER.slice(0, FORM_ORDER.indexOf('modFuture') + 1));
+
 /** Forms of one word on one surface: what the form is, the form in Hangul, listen. A row opens the topic that explains it. */
 export function ConjugationTable({ c, only }: { c: Conjugation; only?: FormId[] }) {
   const t = useTheme();
   const tr = useT();
   const router = useRouter();
-  const forms = only ? c.forms.filter((f) => only.includes(f.id)) : c.forms;
+  const [more, setMore] = useState(false);
+  const all = only ? c.forms.filter((f) => only.includes(f.id)) : c.forms;
+  // The full table shows the everyday forms first; the rest open on request.
+  const basic = only ? all : all.filter((f) => BASIC_FORMS.has(f.id));
+  const forms = more ? all : basic;
+  const hidden = all.length - basic.length;
   return (
     <View style={styles.gap}>
       <Body dim>{IRREGULAR_LABEL[c.irregular]}</Body>
@@ -150,6 +158,7 @@ export function ConjugationTable({ c, only }: { c: Conjugation; only?: FormId[] 
             </View>
           );
         })}
+        {hidden > 0 ? <ListRow icon={more ? 'chevron-up' : 'chevron-down'} title={more ? tr('fewerForms') : tr('moreForms', { n: hidden })} chevron={false} onPress={() => setMore((x) => !x)} /> : null}
       </ListGroup>
     </View>
   );

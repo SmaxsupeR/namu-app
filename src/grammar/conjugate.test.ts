@@ -154,7 +154,13 @@ describe('forms for intermediate topics', () => {
     ['빠르다', 'adjective', { become: '빨라져요' }],
     ['그렇다', 'adjective', { become: '그래져요', seems: '그런 것 같아요', concessive: '그래도' }],
     ['길다', 'adjective', { when: '길 때', seems: '긴 것 같아요', become: '길어져요' }],
-    ['맛있다', 'adjective', { seems: '맛있는 것 같아요', quote: '맛있다고 해요' }],
+    ['맛있다', 'adjective', { seems: '맛있는 것 같아요', quote: '맛있다고 해요', guess: '맛있나 봐요', whether: '맛있는지' }],
+    ['살다', 'verb', { wantsThird: '살고 싶어해요', enough: '살면 돼요', whether: '사는지', dongan: '사는 동안', guess: '사나 봐요', tende: '살 텐데', surok: '살수록', pyeon: '사는 편이에요', ppeon: '살 뻔했어요' }],
+    ['듣다', 'verb', { forYou: '들어 드릴게요', enough: '들으면 돼요', tende: '들을 텐데', surok: '들을수록', ppeon: '들을 뻔했어요' }],
+    ['돕다', 'verb', { forYou: '도와 드릴게요', daga: '돕다가', jamaja: '돕자마자', giwihae: '돕기 위해서' }],
+    ['덥다', 'adjective', { whether: '더운지', guess: '더운가 봐요', deorago: '덥더라고요', tende: '더울 텐데', surok: '더울수록', pyeon: '더운 편이에요', enough: '더우면 돼요' }],
+    ['길다', 'adjective', { whether: '긴지', guess: '긴가 봐요', pyeon: '긴 편이에요' }],
+    ['그렇다', 'adjective', { guess: '그런가 봐요', whether: '그런지' }],
   ] as [string, WordKind, Partial<Record<FormId, string>>][])('%s', (word, kind, expected) => {
     const c = conjugate(word, kind)!;
     for (const [id, text] of Object.entries(expected)) expect(form(c, id as FormId), `${word} ${id}`).toBe(text);
