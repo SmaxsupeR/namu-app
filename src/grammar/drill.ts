@@ -85,7 +85,8 @@ export interface DrillTask {
   answer: string;
 }
 
-const VERB_ONLY: FormId[] = ['request', 'letsFormal', 'want', 'can', 'progressive', 'modPast'];
+const VERB_ONLY: FormId[] = ['request', 'letsFormal', 'want', 'can', 'progressive', 'modPast', 'afterDoing', 'intend', 'wantTo', 'endUp', 'decide', 'finish'];
+const ADJECTIVE_ONLY: FormId[] = ['become'];
 
 function shuffled<T>(items: T[], random: () => number): T[] {
   const a = [...items];
@@ -111,7 +112,7 @@ export function makeDrill(topic: GrammarTopic, count = 10, random: () => number 
       .slice(0, count)
       .map((n) => ({ base: n.word, ru: n.ru, target: topic.pattern.replace(/^N/, '').split(' ')[0], answer: withParticle(n.word, d.particle as ParticleId) }));
   }
-  const words = DRILL_WORDS.filter((w) => w.kind === 'verb' || !VERB_ONLY.includes(d.form));
+  const words = DRILL_WORDS.filter((w) => (w.kind === 'verb' ? !ADJECTIVE_ONLY.includes(d.form) : !VERB_ONLY.includes(d.form)));
   const out: DrillTask[] = [];
   for (const w of preferring(words, first, random)) {
     const c = conjugate(w.word, w.kind);

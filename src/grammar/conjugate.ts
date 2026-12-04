@@ -152,7 +152,7 @@ function euFinal(stem: string, cls: Irregular, f: number): string {
 
 /** -(으)세요, -(으)니까 …: a syllable ending after the -(으) stem (ㄹ stems lose ㄹ before ㅅ and ㄴ). */
 function euSyllable(stem: string, cls: Irregular, ending: string): string {
-  if (cls === 'l' && /^[세시니]/.test(ending)) return withFinal(stem, F.none) + ending;
+  if (cls === 'l' && /^[세시셨니]/.test(ending)) return withFinal(stem, F.none) + ending;
   return euStem(stem, cls) + ending;
 }
 
@@ -183,7 +183,23 @@ export type FormId =
   | 'but'
   | 'modPresent'
   | 'modPast'
-  | 'modFuture';
+  | 'modFuture'
+  | 'honorificPast'
+  | 'when'
+  | 'afterDoing'
+  | 'intend'
+  | 'wantTo'
+  | 'suppose'
+  | 'seems'
+  | 'seemsFuture'
+  | 'endUp'
+  | 'become'
+  | 'decide'
+  | 'orConn'
+  | 'concessive'
+  | 'youKnow'
+  | 'quote'
+  | 'finish';
 
 export interface Form {
   id: FormId;
@@ -201,6 +217,7 @@ export interface Conjugation {
 }
 
 const HONORIFIC: Record<string, string> = { 먹다: '드세요', 마시다: '드세요', 자다: '주무세요', 있다: '계세요', 말하다: '말씀하세요', 죽다: '돌아가셨어요' };
+const HONORIFIC_PAST: Record<string, string> = { 먹다: '드셨어요', 마시다: '드셨어요', 자다: '주무셨어요', 있다: '계셨어요', 말하다: '말씀하셨어요' };
 const EXISTENTIAL = /(있|없)다$/;
 
 export interface ConjugateOptions {
@@ -226,8 +243,15 @@ export function conjugate(word: string, kind: WordKind = 'verb', opts: Conjugate
   const forms: Form[] = [{ id: 'dictionary', text: w }];
   const add = (id: FormId, text: string, note?: string) => forms.push(note ? { id, text, note } : { id, text });
 
-  if (kind === 'verb' && !existential) add('plain', last.f === F.none || cls === 'hada' ? withFinal(stem, F.n) + '다' : cls === 'l' ? withFinal(withFinal(stem, F.none), F.n) + '다' : `${stem}는다`);
-  else add('plain', w);
+  const plain =
+    kind === 'verb' && !existential
+      ? last.f === F.none || cls === 'hada'
+        ? withFinal(stem, F.n) + '다'
+        : cls === 'l'
+          ? withFinal(withFinal(stem, F.none), F.n) + '다'
+          : `${stem}는다`
+      : w;
+  add('plain', plain);
   add('polite', polite);
   add('formal', formal);
   add('pastPolite', `${past}어요`);
@@ -251,6 +275,27 @@ export function conjugate(word: string, kind: WordKind = 'verb', opts: Conjugate
   add('modPresent', verbLike ? consonantN(stem, cls, '는') : euFinal(stem, cls, F.n));
   if (kind === 'verb') add('modPast', euFinal(stem, cls, F.n));
   add('modFuture', euFinal(stem, cls, F.l));
+  // Forms used by the intermediate topics.
+  add('honorificPast', euSyllable(stem, cls, '셨어요'), kind === 'verb' ? HONORIFIC_PAST[w] : undefined);
+  add('when', `${euFinal(stem, cls, F.l)} 때`);
+  if (kind === 'verb') {
+    add('afterDoing', `${stem}고 나서`);
+    add('intend', euSyllable(stem, cls, '려고 해요'));
+    add('wantTo', `${euFinal(stem, cls, F.l)}래요`);
+  }
+  add('suppose', `${stem}겠어요`);
+  add('seems', `${verbLike ? consonantN(stem, cls, '는') : euFinal(stem, cls, F.n)} 것 같아요`);
+  add('seemsFuture', `${euFinal(stem, cls, F.l)} 것 같아요`);
+  if (kind === 'verb') {
+    add('endUp', `${stem}게 됐어요`);
+    add('decide', `${stem}기로 했어요`);
+  }
+  if (kind === 'adjective' && w !== '아니다') add('become', `${inf}져요`);
+  add('orConn', `${stem}거나`);
+  add('concessive', `${inf}도`);
+  add('youKnow', `${stem}잖아요`);
+  add('quote', `${plain}고 해요`);
+  if (kind === 'verb') add('finish', `${inf} 버렸어요`);
   return { word: w, stem, kind, irregular: cls, forms };
 }
 
@@ -260,7 +305,7 @@ export function form(c: Conjugation, id: FormId): string | undefined {
 
 // ---------- Particles ----------
 
-export type ParticleId = 'topic' | 'subject' | 'object' | 'and' | 'with' | 'direction' | 'copula' | 'vocative';
+export type ParticleId = 'topic' | 'subject' | 'object' | 'and' | 'with' | 'direction' | 'copula' | 'vocative' | 'or' | 'evenIf';
 
 const PARTICLES: Record<ParticleId, [string, string]> = {
   // [after a consonant, after a vowel]
@@ -272,6 +317,8 @@ const PARTICLES: Record<ParticleId, [string, string]> = {
   direction: ['으로', '로'],
   copula: ['이에요', '예요'],
   vocative: ['아', '야'],
+  or: ['이나', '나'],
+  evenIf: ['이라도', '라도'],
 };
 
 /** Attaches a particle, choosing the form by the last sound: 책은, 학교는, 서울로, 집으로. */
@@ -291,4 +338,4 @@ export function hasBatchim(word: string): boolean {
   return !!p && p.f !== F.none;
 }
 
-export const FORM_ORDER: FormId[] = ['dictionary', 'plain', 'polite', 'formal', 'pastPolite', 'pastFormal', 'future', 'negativeAn', 'negativeJi', 'request', 'letsFormal', 'want', 'can', 'progressive', 'and', 'so', 'if', 'because', 'but', 'modPresent', 'modPast', 'modFuture'];
+export const FORM_ORDER: FormId[] = ['dictionary', 'plain', 'polite', 'formal', 'pastPolite', 'pastFormal', 'future', 'negativeAn', 'negativeJi', 'request', 'letsFormal', 'want', 'can', 'progressive', 'and', 'so', 'if', 'because', 'but', 'modPresent', 'modPast', 'modFuture', 'honorificPast', 'when', 'afterDoing', 'intend', 'wantTo', 'suppose', 'seems', 'seemsFuture', 'endUp', 'become', 'decide', 'orConn', 'concessive', 'youKnow', 'quote', 'finish'];

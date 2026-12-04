@@ -139,3 +139,37 @@ describe('particles', () => {
     expect(hasBatchim('나무')).toBe(false);
   });
 });
+
+describe('forms for intermediate topics', () => {
+  it.each([
+    ['가다', 'verb', { honorificPast: '가셨어요', when: '갈 때', afterDoing: '가고 나서', intend: '가려고 해요', wantTo: '갈래요', suppose: '가겠어요', seems: '가는 것 같아요', seemsFuture: '갈 것 같아요', endUp: '가게 됐어요', decide: '가기로 했어요', orConn: '가거나', concessive: '가도', youKnow: '가잖아요', quote: '간다고 해요', finish: '가 버렸어요' }],
+    ['먹다', 'verb', { honorificPast: '먹으셨어요', when: '먹을 때', intend: '먹으려고 해요', wantTo: '먹을래요', seems: '먹는 것 같아요', concessive: '먹어도', quote: '먹는다고 해요', finish: '먹어 버렸어요' }],
+    ['살다', 'verb', { honorificPast: '사셨어요', when: '살 때', intend: '살려고 해요', wantTo: '살래요', seems: '사는 것 같아요', seemsFuture: '살 것 같아요', quote: '산다고 해요' }],
+    ['듣다', 'verb', { honorificPast: '들으셨어요', when: '들을 때', intend: '들으려고 해요', wantTo: '들을래요', concessive: '들어도' }],
+    ['돕다', 'verb', { intend: '도우려고 해요', honorificPast: '도우셨어요', concessive: '도와도' }],
+    ['짓다', 'verb', { wantTo: '지을래요', concessive: '지어도' }],
+    ['하다', 'verb', { honorificPast: '하셨어요', concessive: '해도', quote: '한다고 해요' }],
+    ['덥다', 'adjective', { when: '더울 때', seems: '더운 것 같아요', seemsFuture: '더울 것 같아요', become: '더워져요', concessive: '더워도', quote: '덥다고 해요' }],
+    ['크다', 'adjective', { become: '커져요', seems: '큰 것 같아요' }],
+    ['빠르다', 'adjective', { become: '빨라져요' }],
+    ['그렇다', 'adjective', { become: '그래져요', seems: '그런 것 같아요', concessive: '그래도' }],
+    ['길다', 'adjective', { when: '길 때', seems: '긴 것 같아요', become: '길어져요' }],
+    ['맛있다', 'adjective', { seems: '맛있는 것 같아요', quote: '맛있다고 해요' }],
+  ] as [string, WordKind, Partial<Record<FormId, string>>][])('%s', (word, kind, expected) => {
+    const c = conjugate(word, kind)!;
+    for (const [id, text] of Object.entries(expected)) expect(form(c, id as FormId), `${word} ${id}`).toBe(text);
+  });
+
+  it('keeps verb-only and adjective-only forms apart and notes honorific words', () => {
+    expect(form(conjugate('덥다', 'adjective')!, 'intend')).toBeUndefined();
+    expect(form(conjugate('가다')!, 'become')).toBeUndefined();
+    expect(conjugate('먹다')!.forms.find((f) => f.id === 'honorificPast')?.note).toBe('드셨어요');
+  });
+
+  it.each([
+    ['빵', 'or', '빵이나'],
+    ['커피', 'or', '커피나'],
+    ['물', 'evenIf', '물이라도'],
+    ['우유', 'evenIf', '우유라도'],
+  ] as const)('%s + %s → %s', (noun, id, out) => expect(withParticle(noun, id)).toBe(out));
+});
