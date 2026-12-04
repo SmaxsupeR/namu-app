@@ -2,8 +2,9 @@
 // (one outline family, the design Lucide grew from). Every control is at least 48 dp.
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type { ComponentProps, ComponentRef, ReactNode, Ref } from 'react';
+import { useContext, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from './i18n';
 import { Text } from './Text';
@@ -26,8 +27,13 @@ export function Screen({ children, scroll = true, footer, top = false }: { child
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const padTop = top ? insets.top + space.lg : space.lg;
+  // KeyboardAvoidingView measures itself from the top of the content area, below the native
+  // header: without the header height the pinned footer stayed partly under the keyboard.
+  // The footer's bottom inset (navigation bar) is covered by the keyboard, so it is not added twice.
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const keyboardOffset = footer ? headerHeight - insets.bottom : headerHeight;
   return (
-    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: t.bg }]} behavior="padding">
+    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: t.bg }]} behavior="padding" keyboardVerticalOffset={keyboardOffset}>
       {scroll ? (
         <ScrollView
           style={styles.flex}
