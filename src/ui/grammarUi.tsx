@@ -8,6 +8,7 @@ import { conjugate, FORM_ORDER, type Conjugation, type FormId, type WordKind } f
 import { FORM_LABEL, FORM_TOPIC, IRREGULAR_LABEL } from '../grammar/labels';
 import { isDrillable } from '../grammar/drill';
 import { kindOf } from '../grammar/lookupKind';
+import { nextTopic, searchTopics } from '../grammar/search';
 import { GROUPS, TOPICS, type GrammarTopic } from '../grammar/topics';
 import { dueGrammarTopics, getGrammarCards, type GrammarCard } from '../db/grammar';
 import { speakKorean } from '../services/speech';
@@ -58,11 +59,10 @@ export function GrammarList() {
   const review = useGrammarReview();
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState<LevelFilter>('all');
-  const q = query.trim().toLowerCase();
-  const shown = useMemo(
-    () => TOPICS.filter((x) => (level === 'all' || String(x.level) === level) && (q === '' || `${x.title} ${x.pattern} ${x.summary}`.toLowerCase().includes(q))),
-    [q, level],
-  );
+  const q = query.trim();
+  const shown = useMemo(() => searchTopics(q, TOPICS.filter((x) => level === 'all' || String(x.level) === level)), [q, level]);
+  const next = review && !q ? nextTopic(new Set(review.cards.keys())) : undefined;
+  const row = (x: GrammarTopic) => <TopicRow key={x.id} topic={x} due={!!review?.due.includes(x.id)} onPress={() => router.push(`/grammar/${x.id}`)} />;
   return (
     <View style={styles.gap}>
       <GrammarDueCard />
@@ -76,17 +76,23 @@ export function GrammarList() {
           { value: '2', label: cap(tr('levelIntermediate')) },
         ]}
       />
+      {next ? (
+        <View>
+          <Section>{tr('grammarNext')}</Section>
+          <ListGroup>{row(next)}</ListGroup>
+        </View>
+      ) : null}
       {shown.length === 0 ? <Body dim>{tr('nothingFound')}</Body> : null}
-      {GROUPS.map((g) => {
+      {/* Search results keep their order (best match first) in one list. */}
+      {q && shown.length ? <ListGroup>{shown.map(row)}</ListGroup> : null}
+      {q ? null : GROUPS.map((g) => {
         const items = shown.filter((x) => x.group === g.id);
         if (items.length === 0) return null;
         return (
           <View key={g.id}>
             <Section>{g.title}</Section>
             <ListGroup>
-              {items.map((x) => (
-                <TopicRow key={x.id} topic={x} due={!!review?.due.includes(x.id)} onPress={() => router.push(`/grammar/${x.id}`)} />
-              ))}
+              {items.map(row)}
             </ListGroup>
           </View>
         );

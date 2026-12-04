@@ -133,6 +133,7 @@ export default function GrammarDrill() {
 
   const sentence = !!task.options;
   const spoken = task.full ?? task.answer;
+  const say = task.say ?? spoken;
   const check = (picked?: string) => {
     const answer = picked ?? given;
     if ((!sentence && answer.trim() === '') || result !== null) return;
@@ -145,7 +146,7 @@ export default function GrammarDrill() {
       const x = all[topic.id] ?? { correct: 0, total: 0, wrong: [], right: [] };
       return { ...all, [topic.id]: { correct: x.correct + (ok ? 1 : 0), total: x.total + 1, wrong: ok ? x.wrong : [...x.wrong, task.base], right: ok ? [...x.right, task.base] : x.right } };
     });
-    speakKorean(spoken);
+    speakKorean(say);
   };
   const next = () => {
     setI((n) => n + 1);
@@ -293,7 +294,7 @@ export default function GrammarDrill() {
               </Text>
               {sentence ? null : <Text style={typeScale.koreanOption}>{task.answer}</Text>}
             </View>
-            <IconBtn name="volume-2" label={tr('listen')} color={t.primary} onPress={() => speakKorean(spoken)} />
+            <IconBtn name="volume-2" label={tr('listen')} color={t.primary} onPress={() => speakKorean(say)} />
           </Row>
           {task.why ? <Body dim>{task.why}</Body> : !result && topic.rules ? <Body dim>{topic.rules.join(' · ')}</Body> : null}
         </View>

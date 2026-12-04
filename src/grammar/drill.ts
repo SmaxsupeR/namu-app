@@ -88,6 +88,8 @@ export interface DrillTask {
   options?: string[];
   /** Sentence exercise: the whole sentence with the answer in place. */
   full?: string;
+  /** What to speak after the answer, when it differs from `full` (pronunciation tasks speak the word). */
+  say?: string;
   why?: string;
 }
 
@@ -126,7 +128,7 @@ export function makeDrill(topic: GrammarTopic, count = 10, random: () => number 
   const sentences = topic.drill ? Math.min(items.length, Math.max(1, Math.round(count * SENTENCE_SHARE))) : Math.min(items.length, count);
   const choice: DrillTask[] = preferring(items, first, random)
     .slice(0, sentences)
-    .map(({ x }) => ({ base: x.ko, ru: x.ru, target: '', answer: x.answer, options: shuffled([x.answer, ...x.wrong], random), full: filled(x, x.answer), ...(x.why ? { why: x.why } : {}) }));
+    .map(({ x }) => ({ base: x.ko, ru: x.ru, target: '', answer: x.answer, options: shuffled([x.answer, ...x.wrong], random), full: filled(x, x.answer), ...(x.ko.includes('→') ? { say: x.ko.split('→')[0].trim() } : {}), ...(x.why ? { why: x.why } : {}) }));
   const typed = typingDrill(topic, count - choice.length, random, first);
   // Missed ones first, the rest mixed.
   const all = shuffled([...typed, ...choice], random);
